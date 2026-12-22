@@ -1,5 +1,7 @@
 # LEO-Sim
 
+**English** | [简体中文](README.zh-CN.md)
+
 **A single-machine, multi-fidelity simulator for LEO mega-constellation networks.**
 
 Real-TLE topology and contact intervals (P1) → flow-level routing (P2, *K2*) → packet-level slices with CBR / TCP-SACK / QUIC / MPQUIC / DTN abstractions (P3, *K3*), plus a local web console.
@@ -37,6 +39,7 @@ P3/leo_p3/webapp.py, webui.html local web console
 P3/docs/, P2/docs/              stage reports and how-to guides (Chinese)
 用户手册.md                       full system user manual (Chinese)
 LEO仿真系统设计目标与用户需求_调研.md   design-goals / user-needs survey (Chinese, 20 sources)
+README.md / README.zh-CN.md     English / Chinese README
 ```
 
 ---
@@ -159,3 +162,9 @@ If you use LEO-Sim, please cite the repository and the paper above:
 - **License:** MIT — see [`LICENSE`](LICENSE).
 - **Data:** TLE and SATCAT snapshots come from CelesTrak (public data); frozen copies with SHA-256 manifests are kept for reproducibility.
 - **Note:** AI coding assistants were used during development and documentation; the repository owner reviewed all content and takes responsibility for it.
+
+---
+
+*From huangjunfei @ Beijing University of Posts and Telecommunications (BUPT)*
+
+来自 huangjunfei@北京邮电大学
