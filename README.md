@@ -1,2 +1,161 @@
-# leo-sim
-LEO-Sim: a single-machine, multi-fidelity simulator for LEO mega-constellation networks — real-TLE topology and contact intervals (P1), flow-level routing (P2), packet-level slices with TCP/QUIC/MPQUIC/DTN abstractions (P3), plus a local web console.
+# LEO-Sim
+
+**A single-machine, multi-fidelity simulator for LEO mega-constellation networks.**
+
+Real-TLE topology and contact intervals (P1) → flow-level routing (P2, *K2*) → packet-level slices with CBR / TCP-SACK / QUIC / MPQUIC / DTN abstractions (P3, *K3*), plus a local web console.
+
+> Research prototype — α–ζ increments, December 2026. P1 12 tests · P2 8 tests · P3 31 tests (all green).
+
+---
+
+## Why LEO-Sim
+
+The literature is split between **flow-level / analytical design tools** that scale to tens of thousands of satellites but cannot see protocol dynamics, and **container/VM emulators** that run real stacks but stop at hundreds to ~1,000 satellites on one machine. LEO-Sim takes a third position: a **simulation-first "bridge"** built around three layers that share one time axis and one set of data.
+
+- **Real, traceable constellations.** Frozen TLE snapshots (prefix 5,952 and complete active catalogue 10,532 satellites, SATCAT-filtered) via SGP4, plus Walker synthetic controls; Kepler + J2 propagation, TEME→ECEF.
+- **Terminal-constrained laser ISL topology.** kNN candidates filtered by range, Earth clearance, tracking angular rate and per-satellite terminal budget, with acquisition/release times; ISL and ground-station contact intervals (right-censoring flagged).
+- **Two fidelities on the same path.** A multi-epoch **flow-level** engine (fluid queues, six routing baselines, shared gateway capacity) and a **packet-level slice** that turns one OD path (plus an edge-disjoint backup path) into a queueing network driven by the flow-level load trace.
+- **Transport abstractions with mechanism-level evidence.** CBR, TCP-SACK, QUIC (RFC 9002-style loss detection + PTO), MPQUIC (round-robin / min-RTT / redundant), DTN store-and-forward; pacing, RTO/PTO, byte-exact analytic consistency checks.
+- **Contact/outage studies.** `LinkSpec.outages` windows can be driven directly by P1 TLE contact tables — 15–35 s contact gaps, periodic outages, post-gap `resume` — comparing TCP, QUIC, DTN and CBR.
+- **Reproducible and lightweight.** Deterministic engines, CSV/JSON outputs, resumable experiment drivers, a stdlib-only local web console and a full user manual. The packet-level layer has **no dependencies outside the Python standard library**.
+
+---
+
+## Repository layout
+
+```
+P1/        Orbit & topology kernel: TLE/SGP4, Walker, terminal-constrained ISL, contacts,
+           CLI + HTTP query API + static dashboards               (leo_sim, 12 tests)
+P2/        K2 flow-level engine: 6 routing baselines, fluid queues, failures,
+           P2-beta (shared GS capacity, IPF traffic, CGR-lite)     (leo_p2,  8 tests)
+P3/        K3 packet-level slice engine + transport abstractions + experiments
+           α (CBR) · β (TCP/QUIC/MPQUIC) · γ (outages/DTN/fairness) · δ (phase/params)
+           · ε/ζ (P1 contact-gap driven outages, prefix & full TLE)  (leo_p3, 31 tests)
+P1/configs, P2/configs          scenario YAMLs (s0 smoke, s1 1.6k, s4 50k, s5 100k, s6 TLE …)
+P3/scripts                      resumable experiment drivers (alpha … epsilon)
+P3/leo_p3/webapp.py, webui.html local web console
+P3/docs/, P2/docs/              stage reports and how-to guides (Chinese)
+用户手册.md                       full system user manual (Chinese)
+LEO仿真系统设计目标与用户需求_调研.md   design-goals / user-needs survey (Chinese, 20 sources)
+```
+
+---
+
+## Quick start
+
+Requirements: **Python ≥ 3.10**. P1/P2 need `numpy pandas matplotlib PyYAML sgp4 pytest`; P3 and the P1 HTTP API need only the standard library.
+
+```bash
+git clone https://github.com/bytebit/leo-sim.git
+cd leo-sim
+python3 -m pip install -r P1/requirements.txt        # same set for P2
+
+(cd P1 && python3 -m pytest -q)                      # 12 passed
+(cd P2 && python3 -m pytest -q)                      # 8 passed
+(cd P3 && python3 -m pytest -q)                      # 31 passed
+```
+
+### Run the three layers
+
+```bash
+# P1 — validate the frozen TLE snapshot, analyse coverage, contacts …  (~10 s)
+cd P1 && bash scripts/run_p1.sh quick && cd ..
+
+# P2 — flow-level routing: six protocols on the 1.6k-satellite scenario (~5 s)
+cd P2 && python3 -m leo_p2.cli compare --config configs/s1_flow.yaml --outdir results/s1_compare && cd ..
+
+# P3 — packet-level transport experiments (build slices first, then run)
+cd P3
+python3 scripts/run_p3_beta.py build && python3 scripts/run_p3_beta.py all       # 18 runs,  ~45 s
+python3 scripts/run_p3_gamma.py all                                             # 16 runs,  ~15 s
+python3 scripts/run_p3_epsilon.py build && python3 scripts/run_p3_epsilon.py all  # TLE contact gaps, ~10 s
+python3 -m leo_p3.webapp --port 8765   # console at http://127.0.0.1:8765/
+```
+
+> P2, P3-beta and P3-epsilon need `../P1` to be present (P2 imports `leo_sim` directly; the P3 experiment drivers build on the P2 trace and the P1 TLE contact tables).
+
+### Web console
+
+`python3 -m leo_p3.webapp --port 8765` serves a single-page, offline console (stdlib `http.server`, binds 127.0.0.1 only). Four views: **overview**, **slices** (path, per-epoch residual chart, link table, contact-gap metadata), **results** (eight summary tables), and **online run** (pick slice × protocol cbr/tcp/quic/mpquic_rr/dtn × outage 0–0.75 s × active time, get 12 metrics). API: `GET /api/overview`, `/api/slice?id=…`, `/api/experiments`; `POST /api/run`.
+
+---
+
+## What you can reproduce
+
+| Stage | Experiment | Runs | Runtime (2-core VM) |
+|---|---|---|---|
+| **α** | CBR slice probe-rate sweeps + zero-background control; analytic checks | 2 slices | 4–6 min (script) |
+| **β** | TCP-SACK / QUIC / MPQUIC / CBR on two capacity-scaled S1 slices | 18 | ~45 s |
+| **γ** | Link outages (0.25/0.5 s), DTN store-and-forward, multi-flow fairness | 16 | ~15 s |
+| **δ** | Outage phase sweep, DTN rate/buffer controls, periodic outages, IW-32 | 19 | ~12 s |
+| **ε** | P1 contact-gap driven outages, 5,952-sat prefix TLE slice | 10 | ~10 s (+ build) |
+| **ζ** | Complete 10,532-sat catalogue contact gap + resume variants | 10 | ~10 s (+ 23 s build) |
+
+A few numbers that illustrate the mechanism-level results:
+
+- **Byte-exact capacity accounting (α).** Below the residual capacity a CBR probe sees zero loss and latency = propagation; above it, the drop-tail goodput plateau is reproduced by "residual × burst + 80 Mb buffer absorption" to better than 0.03 %.
+- **Transport under a shared bottleneck (β).** In 1.5–3 s transfers, paced TCP/QUIC goodput is 30–61 % of the bottleneck: slow-start overshoot → halve → additive increase cannot climb back within the flow; pacing × buffer depth flips the ranking between slices; MPQUIC aggregation reaches 0.068 Gbps on `s1_maxdemand` (vs 0.035 single-path).
+- **Contact gaps dominate (γ–ζ).** With a 25–35 s contact gap (P1 TLE contact table), TCP/QUIC send only what fits before the gap and recover slowly (RTO clears the scoreboard; QUIC's PTO does not shrink cwnd, but delayed-ACK RTT samples inflate srtt); DTN with enough custody storage delivers 100 % with zero loss at the price of a uniform latency shift; CBR loses 74 %. The full catalogue reverses the prefix-only view once more (see the PB paper).
+- **RTO/PTO details matter.** TCP-SACK recovery follows RFC 6675-style scoreboard reset + in-order slow start; QUIC's PTO cap (`pto_max_interval_s`) trades probe frequency against overhead — both are covered by tests.
+
+---
+
+## Extending the platform
+
+- **New ISL routing protocol** → add `route_xxx(graph, flow_set, weight) -> RoutingSolution` in `P2/leo_p2/routing.py`, register it in `compute_routes`, test, run. A worked example (`hop_count`, least-hop with delay tie-break) and a step-by-step guide are in [`P2/docs/如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md). On S1, `sp` averages 12.19 hops / 38.28 ms and `hop_count` 10.23 hops / 41.93 ms — a compact hop-vs-latency-vs-utilisation trade-off.
+- **New transport behaviour** → subclass/branch in `P3/leo_p3/transport_engine.py` (`try_send_all`, `on_ack_*`, `on_delivery`, `on_timer`); `dtn` is the template for feedback-free protocols.
+- **New scenarios / slices** → YAML in `P1/configs` + `P2/configs`; `leo_p3.slice_builder.build_slice_spec` / `build_multipath_spec`; contact gaps come from any P1 `*_contacts.csv` via `P1 edge = directed ISL id // 2`.
+
+---
+
+## Modelling notes and limitations
+
+LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented in the stage reports):
+
+- No real kernel protocol stack yet — transport layers are slice-level abstractions (not wire-compatible). An L4 replay slice (`tc/netem` + Linux TCP CUBIC/BBR + quiche) is the next planned step.
+- Background traffic is fluid; only the foreground flow(s) on the slice are packet-level. To keep BDPs tractable on one machine, transport experiments scale capacities and background by `cap_scale` (e.g. 1e-3 → 57 Mbps bottleneck, BDP 217 packets); comparisons are relative within a slice.
+- Link capacity is a configured rate; there is no RF/SNR/Doppler/weather link budget, no energy/thermal model, no 5G-NTN RAN.
+- Most published tables are single deterministic runs; ensembles / confidence intervals and measurement calibration (Starlink / WetLinks) are on the roadmap.
+- K3 does not model routing reconvergence inside a slice; topology dynamics enter via K2 epochs and `LinkSpec.outages`.
+
+**Roadmap.** L4 real-stack replay + IETF BMWG ISTN metrics (tail RTT, transfer efficiency, buffer-delay %) → statistical ensembles → contact-plan / CGR-TEG routing and 15 s handover-cycle models → link-budget/Doppler → measurement calibration → open artifact with `CITATION.cff`.
+
+---
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [`用户手册.md`](用户手册.md) | Full user manual (Chinese): environment, P1/P2/P3 usage, parameters, result fields, FAQ, extension guide |
+| [`P3/docs/`](P3/docs/) | Six stage reports: [`P3_阶段报告.md`](P3/docs/P3_阶段报告.md) (α), [`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md), [`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md), [`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md), [`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md), [`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md) |
+| [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md), [`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md), [`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
+| [`LEO仿真系统设计目标与用户需求_调研.md`](LEO仿真系统设计目标与用户需求_调研.md) | Literature & standards survey: user personas, 12 design goals G1–G12, capability matrix vs Hypatia / StarryNet / xeoverse / RHONE / LEOCraft / StarPerf, gap analysis (20 sources) |
+| `P1/README.md`, `P2/README.md`, `P3/README.md` | Layer-level READMEs with commands and result summaries |
+
+Most documents are written in Chinese; code, comments and this README are in English.
+
+---
+
+## Publications and data
+
+- **Huang, J.** *Baseline, Censoring, and Horizon Effects in TLE-Driven Optical ISL Topology Simulations: A Methodological Case Study.* Submitted to the *International Journal of Satellite Communications and Networking* (Wiley), 2026.
+- Frozen data and code archive (complete 10,532-satellite catalogue): **DOI [10.5281/zenodo.25509369](https://doi.org/10.5281/zenodo.25509369)**
+
+If you use LEO-Sim, please cite the repository and the paper above:
+
+```bibtex
+@misc{huang2026leosim,
+  title  = {LEO-Sim: a single-machine, multi-fidelity simulator for LEO mega-constellation networks},
+  author = {Huang, Junfei},
+  year   = {2026},
+  howpublished = {\url{https://github.com/bytebit/leo-sim}}
+}
+```
+
+---
+
+## License and acknowledgements
+
+- **License:** MIT — see [`LICENSE`](LICENSE).
+- **Data:** TLE and SATCAT snapshots come from CelesTrak (public data); frozen copies with SHA-256 manifests are kept for reproducibility.
+- **Note:** AI coding assistants were used during development and documentation; the repository owner reviewed all content and takes responsibility for it.
