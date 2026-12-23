@@ -1,0 +1,52 @@
+[
+  {
+    "variant": "hotspot5",
+    "n": 1,
+    "k_edges_mean": 5.0,
+    "delivery_mean": 1.0,
+    "delivery_min": 1.0,
+    "delivery_max": 1.0,
+    "d_delivery_mean": 0.0,
+    "d_latency_mean": 0.007,
+    "d_hops_mean": 0.0
+  },
+  {
+    "variant": "matched_k",
+    "n": 10,
+    "k_edges_mean": 8.0,
+    "delivery_mean": 1.0,
+    "delivery_min": 1.0,
+    "delivery_max": 1.0,
+    "d_delivery_mean": 0.0,
+    "d_latency_mean": 0.001,
+    "d_hops_mean": 0.0004,
+    "d_latency_ci95": 0.0,
+    "d_delivery_ci95": 0.0
+  },
+  {
+    "variant": "random20",
+    "n": 10,
+    "k_edges_mean": 20.0,
+    "delivery_mean": 1.0,
+    "delivery_min": 1.0,
+    "delivery_max": 1.0,
+    "d_delivery_mean": 0.0,
+    "d_latency_mean": 0.013,
+    "d_hops_mean": -0.0021,
+    "d_latency_ci95": 0.0,
+    "d_delivery_ci95": 0.0
+  },
+  {
+    "variant": "wholesat2",
+    "n": 10,
+    "k_edges_mean": 8.0,
+    "delivery_mean": 1.0,
+    "delivery_min": 1.0,
+    "delivery_max": 1.0,
+    "d_delivery_mean": 0.0,
+    "d_latency_mean": 0.004,
+    "d_hops_mean": -0.0014,
+    "d_latency_ci95": 0.0,
+    "d_delivery_ci95": 0.0
+  }
+]

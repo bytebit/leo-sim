@@ -1,0 +1,24 @@
+{
+  "scenario": "s4",
+  "epoch_s": 0.0,
+  "n_sats": 50000,
+  "n_od": 870,
+  "n_candidate_paths": 4600,
+  "candidate_paths_per_od": 5.29,
+  "n_capacity_rows": 19134,
+  "min_max_util_U": 1.6169,
+  "max_throughput_gbps": 1552.91,
+  "total_demand_gbps": 1920.0,
+  "max_throughput_frac": 0.8088,
+  "lp_status": [
+    0,
+    0
+  ],
+  "sp_lp_util": 3.3524,
+  "seconds": 21.6,
+  "heur_sp_max_util": 3.773,
+  "heur_sp_delivery": 0.2105,
+  "heur_best_protocol": "hierls",
+  "heur_best_delivery": 0.2659,
+  "heur_best_max_util": 5.028
+}

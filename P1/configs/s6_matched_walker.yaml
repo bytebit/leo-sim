@@ -1,0 +1,58 @@
+scenario_id: s6_matched_walker
+epoch_utc: '2026-12-21T06:00:00Z'
+duration_s: 600
+contact_step_s: 10
+terminals:
+  count: 4
+constellation:
+  source: walker
+  j2: true
+  shells:
+  - id: sh43
+    altitude_km: 490.2
+    inclination_deg: 43.0
+    planes: 22
+    sats_per_plane: 105
+    phasing: 1
+    walker_type: delta
+  - id: sh53
+    altitude_km: 469.8
+    inclination_deg: 53.0
+    planes: 16
+    sats_per_plane: 193
+    phasing: 1
+    walker_type: delta
+  - id: sh70
+    altitude_km: 481.7
+    inclination_deg: 70.0
+    planes: 3
+    sats_per_plane: 123
+    phasing: 1
+    walker_type: delta
+  - id: sh97
+    altitude_km: 472.7
+    inclination_deg: 97.4
+    planes: 5
+    sats_per_plane: 37
+    phasing: 1
+    walker_type: delta
+isl:
+  max_range_km: 5400.0
+  atmosphere_clearance_km: 100.0
+  max_tracking_rate_deg_s: 2.0
+  acquisition_s: 5.0
+  release_s: 1.0
+  handover_mode: make_before_break
+  rate_profile:
+  - max_range_km: 3000.0
+    gbps: 200.0
+  - max_range_km: 5400.0
+    gbps: 100.0
+ground_stations:
+  count: 50
+  placement: fibonacci
+  phase_deg: 15.0
+  elevation_mask_deg: 10.0
+  antennas_per_station: 4
+  feeder_capacity_gbps: 20.0
+  link_policy: top_elevation

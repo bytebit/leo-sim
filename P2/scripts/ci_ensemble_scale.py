@@ -28,7 +28,7 @@ from leo_p2.config import build_p2_world, load_p2_config
 from leo_p2.flow_engine import run_flow_simulation
 from leo_p2.traffic import FlowSet, generate_flows
 
-CFG = {"s3": "configs/s3_10k_flow.yaml", "s4": "configs/s4_50k_flow.yaml", "s5": "configs/s5_100k_flow.yaml"}
+CFG = {"s1": "configs/s1_flow.yaml", "s3": "configs/s3_10k_flow.yaml", "s4": "configs/s4_50k_flow.yaml", "s5": "configs/s5_100k_flow.yaml"}
 METRICS = ["delivery_ratio", "latency_ms_mean", "avg_hops", "max_util", "loss_prob_mean", "throughput_gbps_mean"]
 T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262}
 
@@ -47,7 +47,7 @@ def load_rows(path: Path) -> list[dict]:
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def run_rep(scen: str, protos: list[str], rep: int, sigma: float, load: float | None = None) -> None:
+def run_reps(scen: str, protos: list[str], reps: list[int], sigma: float, load: float | None = None) -> None:
     d = out_dir(scen, load)
     jl = d / "ci_rows.jsonl"
     have = {(r["rep"], r["protocol"]) for r in load_rows(jl)}
@@ -58,30 +58,36 @@ def run_rep(scen: str, protos: list[str], rep: int, sigma: float, load: float | 
     world = build_p2_world(cfg)
     fs0 = generate_flows(world, cfg.flow)
     total0 = float(fs0.od_table["demand_gbps"].sum())
-    rng = np.random.default_rng(7000 + rep)
-    od = fs0.od_table.copy()
-    noise = rng.lognormal(mean=0.0, sigma=sigma, size=len(od))
-    dem = od["demand_gbps"].to_numpy(dtype=float) * noise
-    dem *= total0 / dem.sum()
-    od["demand_gbps"] = dem
-    fs = FlowSet(flows=fs0.flows, od_table=od, active_gs_indices=fs0.active_gs_indices,
-                 total_demand_gbps=float(dem.sum()), seed=fs0.seed, model=fs0.model,
-                 load_fraction=fs0.load_fraction)
     with open(jl, "a", encoding="utf-8") as fh:
-        for proto in protos:
-            if (rep, proto) in have:
-                print(f"[ci] skip {scen} rep={rep} {proto}", flush=True)
+        for rep in reps:
+            todo = [p for p in protos if (rep, p) not in have]
+            if not todo:
+                print(f"[ci] skip {scen} rep={rep} (all present)", flush=True)
                 continue
-            c = load_p2_config(ROOT / CFG[scen])
-            if load is not None:
-                c.flow["load_fraction"] = float(load)
-                c.raw.setdefault("traffic", {})["load_fraction"] = float(load)
-            s = run_flow_simulation(c, proto, world=world, flow_set=fs, verbose=False)["summary"]
-            row = {"rep": rep, "protocol": proto, "load": load, **{k: s.get(k) for k in METRICS}}
-            fh.write(json.dumps(row, default=float) + "\n")
-            fh.flush()
-            print(f"[ci] {scen} rep={rep} {proto}: deliv={s['delivery_ratio']:.4f} lat={s['latency_ms_mean']:.2f} "
-                  f"max_util={s['max_util']:.3f} hops={s['avg_hops']:.2f}", flush=True)
+            rng = np.random.default_rng(7000 + rep)
+            od = fs0.od_table.copy()
+            noise = rng.lognormal(mean=0.0, sigma=sigma, size=len(od))
+            dem = od["demand_gbps"].to_numpy(dtype=float) * noise
+            dem *= total0 / dem.sum()
+            od["demand_gbps"] = dem
+            fs = FlowSet(flows=fs0.flows, od_table=od, active_gs_indices=fs0.active_gs_indices,
+                         total_demand_gbps=float(dem.sum()), seed=fs0.seed, model=fs0.model,
+                         load_fraction=fs0.load_fraction)
+            for proto in todo:
+                c = load_p2_config(ROOT / CFG[scen])
+                if load is not None:
+                    c.flow["load_fraction"] = float(load)
+                    c.raw.setdefault("traffic", {})["load_fraction"] = float(load)
+                s = run_flow_simulation(c, proto, world=world, flow_set=fs, verbose=False)["summary"]
+                row = {"rep": rep, "protocol": proto, "load": load, **{k: s.get(k) for k in METRICS}}
+                fh.write(json.dumps(row, default=float) + "\n")
+                fh.flush()
+                print(f"[ci] {scen} rep={rep} {proto}: deliv={s['delivery_ratio']:.4f} lat={s['latency_ms_mean']:.2f} "
+                      f"max_util={s['max_util']:.3f} hops={s['avg_hops']:.2f}", flush=True)
+
+
+def run_rep(scen: str, protos: list[str], rep: int, sigma: float, load: float | None = None) -> None:
+    run_reps(scen, protos, [rep], sigma, load)
 
 
 def summarize(scen: str, load: float | None = None) -> None:
@@ -114,12 +120,16 @@ def main(argv=None):
     ap.add_argument("--scenario", required=True, choices=sorted(CFG))
     ap.add_argument("--protocols", default="sp")
     ap.add_argument("--rep", type=int, default=None)
+    ap.add_argument("--rep-range", dest="rep_range", default=None, help="START,END (exclusive) in one process")
     ap.add_argument("--sigma", type=float, default=0.2)
     ap.add_argument("--load-fraction", dest="load_fraction", type=float, default=None)
     ap.add_argument("--summarize", action="store_true")
     a = ap.parse_args(argv)
     protos = [p.strip() for p in a.protocols.split(",") if p.strip()]
-    if a.rep is not None:
+    if a.rep_range:
+        a0, a1 = [int(x) for x in a.rep_range.split(",")]
+        run_reps(a.scenario, protos, list(range(a0, a1)), a.sigma, a.load_fraction)
+    elif a.rep is not None:
         run_rep(a.scenario, protos, a.rep, a.sigma, a.load_fraction)
     if a.summarize:
         summarize(a.scenario, a.load_fraction)

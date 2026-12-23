@@ -173,3 +173,11 @@ S1 在共享容量 + IPF 流量下仍无拥塞（负载 0.5 且每 GS 输入受�
 - **ECMP 并列统计**（`scripts/ecmp_tie_stats.py` → `results_beta/ecmp_ties/`）：逐 epoch 在源点统计等代价下一跳（tol=1e-6 ms）：S1 10 epoch 全 0/380、S3 5 epoch 0/380、S6 TLE 10 epoch 0/870（25 epoch、12,290 OD-epoch）；最小正 gap 0.26 µs / 8.7 µs / 0.94 µs。S4/S5 未枚举。
 - **LoadAware-ECMP 需求集成**（`s4_ci` 增第 7 个协议，5 次）：0.2142±0.0063、87.9±0.8 ms；配对差 vs LoadAware −0.0039±0.0005 delivery、+8.73±0.13 ms；vs DSP +0.0028±0.0011、+8.71±0.12 ms——相对单路径 LoadAware 更差（负结果）。
 - 引擎未改；P2 测试仍 12 项。
+
+## 10. 2026-12-24：大修第二轮（MCF 参照、匹配 Walker、S4/S5 并列、n=20、故障集成）
+
+- **MCF 参照**（`scripts/mcf_reference.py` → `results_beta/mcf/`）：`s1` U*=0.500/max-thr 1.000（SP LP-util 0.662）；`s3`(0.8) 1.066/0.974；`s4` 1.617/0.809（SP LP-util 3.352）；`s5` 1.670/0.775（2.728）；`s6` 0.500/1.000；`s6m` 0.546/1.000。依赖 scipy（沙箱 pip 1.15.3，tuna 镜像）；脚本取候选路径见源码。
+- **匹配 Walker**：`P1/configs/s6_matched_walker.yaml`、`P2/configs/s6_matched_walker_flow.yaml`（5,952 星，4 倾角组同数量、中位高度；50/30 站、2,000 流、0.5、60 s、600 s、2°/s）→ `results_beta/s6_matched_walker/comparison.csv`：SP 22.1 跳/41.4 ms/1.0/1.006；HierLS 44.8/93.4/0.767；GeoGrid 40.2/86.4/0.990/0.224；LA 41.6/1.0；SRv6/CGR 同 SP。
+- **ECMP 并列**：`ecmp_ties/{s4,s5}_ties.csv`：S4 5 ep 0/870（min gap 19.9 µs）、S5 5 ep 0/380（40.4 µs）。
+- **需求集成 n=20**：`ci_ensemble_scale.py` 增 `--rep-range`；s1_ci 六协议 n=20、s4_ci/s5_ci/s3_ci(0.8) 的 SP n=20（其余 n=5）。S4 SP 0.2105±0.0015/79.26±0.20；S5 0.1931±0.0018/97.24±0.27；S3(0.8) 0.6709±0.0038；S1 时延半宽 ±0.08–0.15 ms。
+- **故障集成**：`failure_random_ensemble.py` → `failures/random_ensemble_s1*`（10 seeds，整星 2 颗 / 等边数 k=8 随机边 / 20 边 / hotspot5）：交付全 1.0；时延偏移 +0.004（CI<0.001）/+0.001/+0.013/+0.007 ms。

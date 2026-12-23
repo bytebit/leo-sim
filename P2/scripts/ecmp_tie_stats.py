@@ -29,7 +29,7 @@ from leo_p2.graph import build_epoch_graph
 from leo_p2.routing import _reverse_adj, dijkstra
 from leo_p2.traffic import generate_flows
 
-CFG = {"s1": "configs/s1_flow.yaml", "s3": "configs/s3_10k_flow.yaml", "s6": "configs/s6_tle_flow.yaml"}
+CFG = {"s1": "configs/s1_flow.yaml", "s3": "configs/s3_10k_flow.yaml", "s4": "configs/s4_50k_flow.yaml", "s5": "configs/s5_100k_flow.yaml", "s6": "configs/s6_tle_flow.yaml"}
 TOL = 1e-6
 
 

@@ -1,0 +1,52 @@
+[
+  {
+    "scenario": "s5",
+    "t_s": 0.0,
+    "n_od": 380,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.199105,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s5",
+    "t_s": 120.0,
+    "n_od": 380,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.184704,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s5",
+    "t_s": 240.0,
+    "n_od": 380,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.04041,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s5",
+    "t_s": 360.0,
+    "n_od": 380,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.191073,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s5",
+    "t_s": 480.0,
+    "n_od": 380,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.202383,
+    "aligned_nonzero_weights": 0
+  }
+]

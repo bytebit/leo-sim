@@ -1,0 +1,5 @@
+d_delivery_ci95,d_delivery_mean,d_hops_mean,d_latency_ci95,d_latency_mean,delivery_max,delivery_mean,delivery_min,k_edges_mean,n,variant
+,0.0,0.0,,0.007,1.0,1.0,1.0,5.0,1,hotspot5
+0.0,0.0,0.0004,0.0,0.001,1.0,1.0,1.0,8.0,10,matched_k
+0.0,0.0,-0.0021,0.0,0.013,1.0,1.0,1.0,20.0,10,random20
+0.0,0.0,-0.0014,0.0,0.004,1.0,1.0,1.0,8.0,10,wholesat2

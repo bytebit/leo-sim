@@ -1,0 +1,24 @@
+{
+  "scenario": "s3",
+  "epoch_s": 0.0,
+  "n_sats": 10000,
+  "n_od": 380,
+  "n_candidate_paths": 1815,
+  "candidate_paths_per_od": 4.78,
+  "n_capacity_rows": 9709,
+  "min_max_util_U": 1.066,
+  "max_throughput_gbps": 1246.83,
+  "total_demand_gbps": 1280.0,
+  "max_throughput_frac": 0.9741,
+  "lp_status": [
+    0,
+    0
+  ],
+  "sp_lp_util": 1.7604,
+  "seconds": 2.6,
+  "heur_sp_max_util": 1.861,
+  "heur_sp_delivery": 0.6772,
+  "heur_best_protocol": "load_aware",
+  "heur_best_delivery": 0.6857,
+  "heur_best_max_util": 1.861
+}
