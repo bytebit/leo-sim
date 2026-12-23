@@ -176,6 +176,35 @@ def _parse_quic(raw: Path):
     return rows
 
 
+def _parse_qdisc_timeline(raw: Path):
+    """First/last drop times per (cc, gap, hop) from the sampled `tc -s qdisc` timelines."""
+    rows = []
+    qdir = raw / "qdisc"
+    if not qdir.exists():
+        return rows
+    for f in sorted(qdir.glob("timeline_*.csv")):
+        m = re.match(r"timeline_(?P<cc>[a-z]+)_gap(?P<gap>[\d.]+)\.csv", f.name)
+        if not m:
+            continue
+        per_hop = {}
+        for r in csv.DictReader(open(f, encoding="utf-8")):
+            per_hop.setdefault(int(r["hop"]), []).append((float(r["t_s"]), int(r["dropped"])))
+        for hop in sorted(per_hop):
+            seq = per_hop[hop]
+            first = last = None
+            prev = 0
+            for t, d in seq:
+                if d > prev:
+                    if first is None:
+                        first = t
+                    last = t
+                    prev = d
+            rows.append({"cc": m.group("cc"), "gap_s": float(m.group("gap")), "hop": hop,
+                         "total_drops": prev, "first_drop_s": first, "last_drop_s": last,
+                         "samples": len(seq)})
+    return rows
+
+
 def _parse_quiche(d: Path):
     """quiche (Rust) HTTP/3 download: one txt per run with rc / elapsed_s / response bytes."""
     rows = []
@@ -215,6 +244,7 @@ def main(argv=None) -> int:
     traj = _parse_traj(raw)
     quic = _parse_quic(d)
     quiche = _parse_quiche(d)
+    timeline = _parse_qdisc_timeline(raw)
     qdisc = _parse_qdisc(raw)
     if qdisc:
         tot = {}
@@ -236,6 +266,7 @@ def main(argv=None) -> int:
     write_csv(d / "l4_qdisc_drops.csv", qdisc)
     write_csv(d / "l4_quic_summary.csv", quic)
     write_csv(d / "l4_quiche_summary.csv", quiche)
+    write_csv(d / "l4_qdisc_timeline.csv", timeline)
     (d / "l4_summary.json").write_text(json.dumps({"bottleneck_mbps": BOTTLENECK_KBIT / 1000.0,
                                                     "reps": reps, "summary": summary}, indent=2), encoding="utf-8")
     print(f"reps={len(reps)} summary={len(summary)} traj_samples={len(traj)} qdisc_rows={len(qdisc)} "

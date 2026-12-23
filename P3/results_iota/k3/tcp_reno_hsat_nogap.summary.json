@@ -9,7 +9,7 @@
   "total_transmissions": 2976,
   "total_retransmissions": 0,
   "events_scheduled": 49776,
-  "wall_time_s": 0.11304662099973939,
+  "wall_time_s": 0.1052030470000318,
   "flows": [
     {
       "flow_id": 0,
@@ -79,6 +79,8 @@
       "tx_bytes": 3571200,
       "queue_drops": 0,
       "max_queue_bytes": 1200,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.011210135473402287,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.1887898645265977
@@ -93,6 +95,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.011210135473402284,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.18878986452659774
@@ -107,6 +111,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.003822390595489761,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19617760940451026
@@ -121,6 +127,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.003822390595489761,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19617760940451026
@@ -135,6 +143,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.003822390595489761,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19617760940451026
@@ -149,6 +159,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.003822390595489761,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19617760940451026
@@ -163,6 +175,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.2
@@ -177,6 +191,8 @@
       "tx_bytes": 3571200,
       "queue_drops": 0,
       "max_queue_bytes": 1200,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0236955325003795,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.1763044674996205
@@ -191,6 +207,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0031742037651772753,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19682579623482274
@@ -205,6 +223,8 @@
       "tx_bytes": 3571200,
       "queue_drops": 0,
       "max_queue_bytes": 1200,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0236955325003795,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.1763044674996205
@@ -219,6 +239,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0031742037651772753,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19682579623482274
@@ -233,6 +255,8 @@
       "tx_bytes": 3571200,
       "queue_drops": 0,
       "max_queue_bytes": 1200,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0236955325003795,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.1763044674996205
@@ -247,6 +271,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0031742037651772753,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19682579623482274
@@ -261,6 +287,8 @@
       "tx_bytes": 3571200,
       "queue_drops": 0,
       "max_queue_bytes": 1200,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.022254439912512938,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.17774556008748707
@@ -275,6 +303,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0031742037651772753,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19682579623482274
@@ -289,6 +319,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.011044304439110645,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.18895569556088937
@@ -303,6 +335,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.011044304439110645,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.18895569556088937
@@ -317,6 +351,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.011044304439110645,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.18895569556088937
@@ -331,6 +367,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0076851339960959065,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.1923148660039041
@@ -345,6 +383,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.008689797407367129,
       "cap_eff_mean_gbps": 0.2,
       "residual_mean_gbps": 0.19131020259263287
@@ -359,6 +399,8 @@
       "tx_bytes": 3571200,
       "queue_drops": 0,
       "max_queue_bytes": 10800,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.021063052716931156,
       "cap_eff_mean_gbps": 0.08,
       "residual_mean_gbps": 0.05893694728306885
@@ -373,6 +415,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.003822390595489761,
       "cap_eff_mean_gbps": 0.08,
       "residual_mean_gbps": 0.07617760940451024
@@ -387,6 +431,8 @@
       "tx_bytes": 3571200,
       "queue_drops": 0,
       "max_queue_bytes": 1200,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.022555698389762784,
       "cap_eff_mean_gbps": 0.08,
       "residual_mean_gbps": 0.05744430161023722
@@ -401,6 +447,8 @@
       "tx_bytes": 0,
       "queue_drops": 0,
       "max_queue_bytes": 0,
+      "first_drop_s": null,
+      "last_drop_s": null,
       "bg_mean_gbps": 0.0,
       "cap_eff_mean_gbps": 0.08,
       "residual_mean_gbps": 0.08

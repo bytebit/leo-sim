@@ -4,6 +4,7 @@
   "protocol": "tcp",
   "cc": "reno",
   "hystart": false,
+  "hystart_ack_train": false,
   "gap_s": 0.25,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -13,6 +14,8 @@
   "retransmissions": 389,
   "retransmission_ratio": 0.13280983270740868,
   "queue_drops": 239,
+  "first_drop_s": 0.2000057783016456,
+  "last_drop_s": 0.6865052709127394,
   "goodput_gbps": 0.012192,
   "latency_ms_p50": 18.86047869456653,
   "latency_ms_p95": 259.7483973391932,
@@ -26,5 +29,5 @@
   "final_cwnd_packets": 44.16439748636582,
   "timeouts": 2,
   "recoveries": 2,
-  "wall_time_s": 0.281925203000128
+  "wall_time_s": 0.2727434799999173
 }

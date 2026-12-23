@@ -1,0 +1,15 @@
+cc,gap_s,hop,total_drops,first_drop_s,last_drop_s,samples
+cubic,0.25,0,0,,,60
+cubic,0.25,1,0,,,60
+cubic,0.25,2,0,,,60
+cubic,0.25,3,0,,,60
+cubic,0.25,4,0,,,60
+cubic,0.25,5,0,,,60
+cubic,0.25,6,57,0.522,0.647,60
+cubic,0.0,0,0,,,60
+cubic,0.0,1,0,,,60
+cubic,0.0,2,0,,,60
+cubic,0.0,3,0,,,60
+cubic,0.0,4,0,,,60
+cubic,0.0,5,0,,,60
+cubic,0.0,6,0,,,60

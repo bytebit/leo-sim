@@ -42,7 +42,7 @@ CFG = {"slice": "s1_maxdemand", "active_s": 2.0, "window_s": 4.0, "gap_start_s":
 
 COLUMNS = ["experiment", "variant", "protocol", "cc", "hystart", "hystart_ack_train", "gap_s", "gap_start_s", "bottleneck_gbps",
            "unique_sent", "delivered", "delivery_ratio", "retransmissions", "retransmission_ratio",
-           "queue_drops", "goodput_gbps", "latency_ms_p50", "latency_ms_p95", "latency_ms_p99",
+           "queue_drops", "first_drop_s", "last_drop_s", "goodput_gbps", "latency_ms_p50", "latency_ms_p95", "latency_ms_p99",
            "rtt_ms_p50", "rtt_ms_p95", "buffer_delay_pct", "transfer_efficiency",
            "avg_cwnd_packets", "max_cwnd_packets", "final_cwnd_packets", "timeouts", "recoveries",
            "wall_time_s"]
@@ -88,12 +88,17 @@ def run_variant(variant: str) -> dict:
     wall = time.perf_counter() - t0
     f = summary["flows"][0]
     p = f["paths"][0]
+    dt = [(l["first_drop_s"], l["last_drop_s"]) for l in summary["links"]
+          if l.get("queue_drops", 0) > 0 and l.get("first_drop_s") is not None]
+    first_drop = min(t for t, _ in dt) if dt else None
+    last_drop = max(t for _, t in dt) if dt else None
     row = {"experiment": "k3", "variant": variant, "protocol": proto, "cc": cc, "hystart": bool(hystart),
            "hystart_ack_train": bool(ack_train), "gap_s": gap,
            "gap_start_s": CFG["gap_start_s"], "bottleneck_gbps": bottleneck,
            "unique_sent": f["unique_sent"], "delivered": f["delivered"], "delivery_ratio": f["delivery_ratio"],
            "retransmissions": f["retransmissions"], "retransmission_ratio": f["retransmission_ratio"],
-           "queue_drops": f["queue_drops"], "goodput_gbps": f["goodput_gbps"],
+           "queue_drops": f["queue_drops"], "first_drop_s": first_drop, "last_drop_s": last_drop,
+           "goodput_gbps": f["goodput_gbps"],
            "latency_ms_p50": f["latency_ms_p50"], "latency_ms_p95": f["latency_ms_p95"],
            "latency_ms_p99": f["latency_ms_p99"],
            "rtt_ms_p50": f["rtt_ms_p50"], "rtt_ms_p95": f["rtt_ms_p95"],

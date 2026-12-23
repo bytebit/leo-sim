@@ -4,6 +4,7 @@
   "protocol": "tcp",
   "cc": "cubic",
   "hystart": true,
+  "hystart_ack_train": false,
   "gap_s": 0.25,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -13,6 +14,8 @@
   "retransmissions": 297,
   "retransmission_ratio": 0.03615337796713329,
   "queue_drops": 216,
+  "first_drop_s": 0.2000057783016456,
+  "last_drop_s": 0.6867741857421842,
   "goodput_gbps": 0.0380064,
   "latency_ms_p50": 18.86047869456653,
   "latency_ms_p95": 30.180535824976836,
@@ -26,5 +29,5 @@
   "final_cwnd_packets": 194.6981134600956,
   "timeouts": 2,
   "recoveries": 1,
-  "wall_time_s": 0.42875042999980906
+  "wall_time_s": 0.4116070750005747
 }

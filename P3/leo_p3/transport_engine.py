@@ -98,7 +98,8 @@ class _Rec:
 
 class _LinkState:
     __slots__ = ("spec", "queue", "queue_bytes", "busy", "max_queue_bytes",
-                 "tx_packets", "tx_bytes", "queue_drops", "busy_time", "retry_scheduled")
+                 "tx_packets", "tx_bytes", "queue_drops", "busy_time", "retry_scheduled",
+                 "first_drop_t", "last_drop_t")
 
     def __init__(self, spec: LinkSpec):
         self.spec = spec
@@ -111,6 +112,8 @@ class _LinkState:
         self.queue_drops = 0
         self.busy_time = 0.0
         self.retry_scheduled = False
+        self.first_drop_t: float | None = None    # time of the first / last queue drop
+        self.last_drop_t: float | None = None
 
 
 def _step_index(spec: LinkSpec, t_s: float, n: int) -> int:
@@ -1242,6 +1245,9 @@ class TransportSliceSimulator:
                 ls = link_by_id[int(lid)]
                 if ls.queue_bytes + pkt.size_bytes > int(ls.spec.buffer_bytes):
                     ls.queue_drops += 1
+                    if ls.first_drop_t is None:
+                        ls.first_drop_t = t
+                    ls.last_drop_t = t
                     flow_by_id[pkt.flow_id].queue_drops += 1
                     continue
                 ls.queue.append((pkt, hop))
@@ -1359,6 +1365,7 @@ class TransportSliceSimulator:
                 "prop_delay_ms": float(spec.prop_delay_ms), "buffer_bytes": int(spec.buffer_bytes),
                 "tx_packets": int(ls.tx_packets), "tx_bytes": int(ls.tx_bytes),
                 "queue_drops": int(ls.queue_drops), "max_queue_bytes": int(ls.max_queue_bytes),
+                "first_drop_s": ls.first_drop_t, "last_drop_s": ls.last_drop_t,
                 "bg_mean_gbps": float(bg_mean), "cap_eff_mean_gbps": float(cap_mean),
                 "residual_mean_gbps": float(residual_mean),
             })

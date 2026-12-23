@@ -4,6 +4,7 @@
   "protocol": "quic",
   "cc": "cubic",
   "hystart": false,
+  "hystart_ack_train": false,
   "gap_s": 0.25,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -13,6 +14,8 @@
   "retransmissions": 788,
   "retransmission_ratio": 0.15052531041069722,
   "queue_drops": 545,
+  "first_drop_s": 0.19922637872894342,
+  "last_drop_s": 0.8909534146391037,
   "goodput_gbps": 0.0213456,
   "latency_ms_p50": 18.693360290636175,
   "latency_ms_p95": 273.1800212906469,
@@ -26,5 +29,5 @@
   "final_cwnd_packets": 86.17706466646746,
   "timeouts": 2,
   "recoveries": 6,
-  "wall_time_s": 1.2279585680000764
+  "wall_time_s": 1.0114471830002003
 }

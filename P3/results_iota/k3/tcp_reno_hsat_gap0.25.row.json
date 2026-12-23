@@ -14,6 +14,8 @@
   "retransmissions": 43,
   "retransmission_ratio": 0.03274942878903275,
   "queue_drops": 0,
+  "first_drop_s": null,
+  "last_drop_s": null,
   "goodput_gbps": 0.006096,
   "latency_ms_p50": 18.693360290636118,
   "latency_ms_p95": 19.361833906357795,
@@ -27,5 +29,5 @@
   "final_cwnd_packets": 40.67337631843113,
   "timeouts": 2,
   "recoveries": 0,
-  "wall_time_s": 0.04436322499987
+  "wall_time_s": 0.04562636799983011
 }

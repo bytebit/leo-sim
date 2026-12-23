@@ -60,6 +60,19 @@ theta 阶段生成了 `tc netem` + `ip netns` 的 L4 回放脚本，但沙箱没
 
 也就是说：Linux 在无中断时**所有跳都没有丢包**；有中断时丢包只发生在被置成 `loss 100%` 的 hop6。对照 K3 同配置的 `queue_drops`：无中断 191（reno）/ 221（cubic）/ 302（bbr），有中断 239 / 261 / 685——K3 的丢包大多不是中断造成的，而是慢启动过冲造成的（见 §3 第 1 条）。
 
+**丢包时刻（`qdisc_timeline.sh`，每 ~120 ms 采一次 7 跳的 `tc -s` dropped）**：`raw/qdisc/timeline_cubic_gap*.csv` → `l4_qdisc_timeline.csv`。Linux cubic：无中断全 0；有中断时 hop6 的 `first_drop_s=0.522`、`last_drop_s=0.647`（中断窗 0.5–0.75 s），其它跳全 0——**丢包只在中断窗内**。K3 的 `first_drop_s/last_drop_s`（`iota_k3.csv` 新增两列，per-flow = 所有链路的最早/最晚丢包时刻）：
+
+| K3 变体 | queue_drops | first_drop_s | last_drop_s |
+|---|---:|---:|---:|
+| tcp_reno_nogap | 191 | 0.200 | 0.254 |
+| tcp_cubic_nogap | 221 | 0.200 | 0.305 |
+| tcp_cubic_gap0.25 | 261 | 0.200 | 0.653 |
+| tcp_bbr_gap0.25 | 685 | 0.244 | 1.830 |
+| tcp_cubic_hs_nogap（HyStart） | 67 | 0.200 | 0.210 |
+| tcp_cubic_hs_gap0.25（HyStart） | 216 | 0.200 | 0.687 |
+
+K3 的第一次丢包都在 **0.20–0.24 s**（远早于 0.5 s 的“中断开始”），且无中断时同样发生——这从时间维度证明 K3 的丢包来自慢启动过冲；Linux 的第一次丢包在 0.52 s、0.65 s 结束，完全落在中断窗内。HyStart 把 K3 无中断的丢包压缩在 0.200–0.210 s（67 包）之后停止（cwnd 在 0.211 s 退出慢启动）。
+
 ### 2.5 QUIC 真栈回放（aioquic 1.10）
 
 `quic_bulk.py` + `quic_replay.sh`：主机上用 Python 3.11 + aioquic 1.10（`pip install --target /home/bytebit/leo_l4/pydeps`）跑最小的 QUIC 客户端/服务端——ALPN `leo-bulk/1`，握手后客户端在一条双向流上一次性写入 24 MiB（aioquic 默认 `max_datagram_size` 1200 B，与 K3 的 1200 B 分组同量级，流控窗口设到 1 GiB），服务端记录 `(t, 累计收到字节)`；`cc ∈ {reno, cubic}`（aioquic 1.10 只有这两个拥塞控制）；有中断时客户端在首字节发出后 0.5 s 调 `outage.sh`（与 TCP 同）。无 BBR（aioquic 未实现）。
@@ -228,7 +241,7 @@ python3 scripts/run_p3_iota.py aggregate             # → results_iota/{iota_k3
 
 | 路径 | 内容 |
 |---|---|
-| `results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/` | `host_info.json`、`experiment_matrix.sh`、`cwnd_trajectory.sh`、`qdisc_stats.sh`、`quic_bulk.py`、`quic_replay.sh`、`raw/`（18 个 iperf3 JSON + 6 条 ss 轨迹 + `qdisc/` 6 个 tc -s 文件）、`raw_quic/`（aioquic 的 4 个 `server_*.json` + quiche 的 7 个 `quiche_*.txt`、`mirror_netem.py`、`outage_rev.sh`、`quiche_replay.sh`）、`l4_reps.csv`、`l4_summary.csv`、`l4_cwnd_trajectory.csv`、`l4_qdisc_drops.csv`、`l4_quic_summary.csv`、`l4_quiche_summary.csv`、`l4_summary.json` |
+| `results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/` | `host_info.json`、`experiment_matrix.sh`、`cwnd_trajectory.sh`、`qdisc_stats.sh`、`qdisc_timeline.sh`、`quic_bulk.py`、`quic_replay.sh`、`raw/`（18 个 iperf3 JSON + 6 条 ss 轨迹 + `qdisc/` 6 个 tc -s 文件 + 2 个 `timeline_*.csv`）、`raw_quic/`（aioquic 的 4 个 `server_*.json` + quiche 的 7 个 `quiche_*.txt`、`mirror_netem.py`、`outage_rev.sh`、`quiche_replay.sh`）、`l4_reps.csv`、`l4_summary.csv`、`l4_cwnd_trajectory.csv`、`l4_qdisc_drops.csv`、`l4_quic_summary.csv`、`l4_quiche_summary.csv`、`l4_qdisc_timeline.csv`、`l4_summary.json` |
 | `results_iota/` | `iota_k3.csv/json`（24 行）、`iota_l4_vs_k3.csv/json`（6 行，TCP，hystart=False）、`iota_l4_vs_k3_hystart.csv/json`（4 行，TCP，hystart=True）、`iota_l4_vs_k3_hsat.csv/json`（4 行，HyStart+ACK-train，阴性结果）、`iota_l4_quic_vs_k3.csv/json`（4 行，QUIC/aioquic）、`iota_l4_quiche_vs_k3.csv/json`（6 行，QUIC/quiche）、`k3/<variant>.{summary,row}.json` |
 | 代码 | `leo_p3/transport_engine.py`（cc 抽象、`_cubic_*` / `_bbr_*` 辅助函数、paced retransmissions、SEND_READY 去重）、`scripts/parse_l4_replay.py`、`scripts/run_p3_iota.py`、`tests/test_transport_engine.py`（+4） |
 
@@ -237,5 +250,6 @@ python3 scripts/run_p3_iota.py aggregate             # → results_iota/{iota_k3
 - 已完成的两项：HyStart（§4.6）与 `tc -s` 每跳丢包（§2.4）；
 - 已完成：TCP（iperf3）与 QUIC（aioquic、quiche，cubic/bbr/reno）回放、`tc -s` 丢包、HyStart；
 - 已完成 ACK-train（阴性结果，§4.7：K3 的 paced 突发使其误触发，默认关）；
-- 剩余的：把“每跳丢包时序”与 K3 逐跳对比；针对 quiche 的镜像方向重做一版 `tc -s` 与客户端发送（POST body）方向，以去掉“hop 顺序反转”这一近似；
+- 已完成逐跳丢包时序（§2.4：Linux 丢包只在中断窗 0.52–0.65 s；K3 第一次丢包在 0.20 s）；
+- 剩余的：针对 quiche 的镜像方向做一版客户端发送（quiche-server 只支持 GET，需改 apps 或自写）；
 - 如果要把 `hystart=True` 变成默认：需要重跑 gamma/delta/epsilon/zeta/eta 的 TCP 相关结果（当前默认 `hystart=False`，保证已发表数字不变）。
