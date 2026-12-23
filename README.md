@@ -19,6 +19,7 @@ The literature is split between **flow-level / analytical design tools** that sc
 - **Two fidelities on the same path.** A multi-epoch **flow-level** engine (fluid queues, six routing baselines, shared gateway capacity) and a **packet-level slice** that turns one OD path (plus an edge-disjoint backup path) into a queueing network driven by the flow-level load trace.
 - **Transport abstractions with mechanism-level evidence.** CBR, TCP-SACK, QUIC (RFC 9002-style loss detection + PTO), MPQUIC (round-robin / min-RTT / redundant), DTN store-and-forward; pacing, RTO/PTO, byte-exact analytic consistency checks.
 - **Contact/outage studies.** `LinkSpec.outages` windows can be driven directly by P1 TLE contact tables — 15–35 s contact gaps, periodic outages, post-gap `resume` — comparing TCP, QUIC, DTN and CBR.
+- **ISTN-style transport metrics.** Every transport summary reports `transfer_efficiency` (= 1 − retransmission ratio), RTT percentiles (`rtt_ms_p50/p90/p95/p99`, with `rtt_ms_mean`, `rtt_min_ms`, `rtt_samples`) and `buffer_delay_pct` = 100·(mean RTT − min RTT)/min RTT — the key columns of the IETF BMWG ISTN transport benchmarking draft.
 - **Reproducible and lightweight.** Deterministic engines, CSV/JSON outputs, resumable experiment drivers, a stdlib-only local web console and a full user manual. The packet-level layer has **no dependencies outside the Python standard library**.
 
 ---
@@ -124,7 +125,7 @@ LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented i
 - Most published tables are single deterministic runs; ensembles / confidence intervals and measurement calibration (Starlink / WetLinks) are on the roadmap.
 - K3 does not model routing reconvergence inside a slice; topology dynamics enter via K2 epochs and `LinkSpec.outages`.
 
-**Roadmap.** L4 real-stack replay + IETF BMWG ISTN metrics (tail RTT, transfer efficiency, buffer-delay %) → statistical ensembles → contact-plan / CGR-TEG routing and 15 s handover-cycle models → link-budget/Doppler → measurement calibration → open artifact with `CITATION.cff`.
+**Roadmap.** Run the generated L4 replay (`P3/scripts/l4_replay_gen.py` → `tc/netem` + `ip netns` + iperf3 / quiche) on a privileged host and calibrate it against the abstractions → CUBIC/BBR abstractions in K3 → contact-plan / CGR-TEG routing and 15 s handover-cycle models → link-budget / Doppler → measurement calibration → `CITATION.cff`.
 
 ---
 
@@ -133,7 +134,7 @@ LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented i
 | Document | Content |
 |---|---|
 | [`用户手册.md`](用户手册.md) | Full user manual (Chinese): environment, P1/P2/P3 usage, parameters, result fields, FAQ, extension guide |
-| [`P3/docs/`](P3/docs/) | Seven stage reports: [`P3_阶段报告.md`](P3/docs/P3_阶段报告.md) (α), [`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md), [`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md), [`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md), [`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md), [`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md), [`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md) |
+| [`P3/docs/`](P3/docs/) | Eight stage reports: [`P3_阶段报告.md`](P3/docs/P3_阶段报告.md) (α), [`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md), [`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md), [`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md), [`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md), [`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md), [`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md), [`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md), [`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md), [`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
 | [`LEO仿真系统设计目标与用户需求_调研.md`](LEO仿真系统设计目标与用户需求_调研.md) | Literature & standards survey: user personas, 12 design goals G1–G12, capability matrix vs Hypatia / StarryNet / xeoverse / RHONE / LEOCraft / StarPerf, gap analysis (20 sources) |
 | `P1/README.md`, `P2/README.md`, `P3/README.md` | Layer-level READMEs with commands and result summaries |

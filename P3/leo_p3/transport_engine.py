@@ -166,7 +166,7 @@ class _PathCtl:
                  "recover_seq", "last_cum", "recovery_start", "pto_count", "largest_acked", "next_wire",
                  "highest_sent", "retransmitted", "timer_token", "sent", "retrans", "loss", "timeouts",
                  "recoveries", "cwnd_sum", "cwnd_n", "max_cwnd", "wire_mode", "last_cum_wire", "flight_order",
-                 "tokens_bytes", "pacing_last_t", "rto_recover_to", "rto_next")
+                 "tokens_bytes", "pacing_last_t", "rto_recover_to", "rto_next", "rtt_samples")
 
     def __init__(self, path_id: int, edges: list[int], prop_s: float, rev_s: float, mss: int, spec: TransportFlowSpec):
         self.path_id = path_id
@@ -183,6 +183,7 @@ class _PathCtl:
         self.rtt_min = rtt0
         self.latest_rtt = rtt0
         self.has_sample = False
+        self.rtt_samples: list[float] = []   # per-ACK RTT samples in ms (for ISTN tail-RTT metrics)
         self.rto = min(max(self.srtt + max(spec.timer_granularity_s, 4.0 * self.rttvar), spec.rto_min_s), spec.rto_max_s)
         self.dupacks = 0
         self.in_recovery = False
@@ -681,6 +682,7 @@ class TransportSliceSimulator:
                 rec = newly.get(cum)
                 if rec is not None and not rec.retrans:
                     rtt = max(now - rec.t_sent, 0.0)
+                    path.rtt_samples.append(rtt * 1000.0)
                     if not path.has_sample:
                         path.srtt = rtt; path.rttvar = rtt / 2.0; path.has_sample = True
                     else:
@@ -770,6 +772,7 @@ class TransportSliceSimulator:
                 rec = newly[max(newly.keys())]
             if not rec.retrans:
                 rtt = max(now - rec.t_sent, 0.0)
+                path.rtt_samples.append(rtt * 1000.0)
                 if not path.has_sample:
                     path.srtt = rtt; path.rttvar = rtt / 2.0; path.has_sample = True
                 else:
@@ -934,7 +937,15 @@ class TransportSliceSimulator:
                     "final_cwnd_packets": (p.cwnd / mss) if math.isfinite(p.cwnd) else 0.0,
                     "max_cwnd_packets": (p.max_cwnd / mss) if math.isfinite(p.max_cwnd) else 0.0,
                     "srtt_ms": p.srtt * 1000.0, "rto_ms": p.rto * 1000.0,
+                    "rtt_samples": len(p.rtt_samples),
+                    "rtt_ms_p50": _percentile(p.rtt_samples, 0.50), "rtt_ms_p90": _percentile(p.rtt_samples, 0.90),
+                    "rtt_ms_p95": _percentile(p.rtt_samples, 0.95), "rtt_ms_p99": _percentile(p.rtt_samples, 0.99),
                 })
+            rtt_all = [x for p in fs.paths for x in p.rtt_samples]
+            rtt_min_ms = min(rtt_all) if rtt_all else 0.0
+            rtt_mean_ms = (sum(rtt_all) / len(rtt_all)) if rtt_all else 0.0
+            buffer_delay_pct = (100.0 * (rtt_mean_ms - rtt_min_ms) / rtt_min_ms) if (rtt_all and rtt_min_ms > 0) else 0.0
+            transfer_eff = (1.0 - fs.retransmissions / fs.total_transmissions) if fs.total_transmissions else 1.0
             flows_out.append({
                 "flow_id": int(f.flow_id), "protocol": f.protocol, "scheduler": f.scheduler,
                 "n_paths": len(fs.paths), "packet_bytes": mss,
@@ -950,6 +961,13 @@ class TransportSliceSimulator:
                 "latency_ms_mean": (sum(lat) / len(lat)) if lat else 0.0,
                 "latency_ms_p50": _percentile(lat, 0.50), "latency_ms_p95": _percentile(lat, 0.95),
                 "latency_ms_p99": _percentile(lat, 0.99), "latency_ms_max": max(lat) if lat else 0.0,
+                # IETF BMWG ISTN-style transport metrics (draft-lai-bmwg-istn-transport-01):
+                "transfer_efficiency": transfer_eff,
+                "rtt_ms_mean": rtt_mean_ms, "rtt_min_ms": rtt_min_ms,
+                "rtt_ms_p50": _percentile(rtt_all, 0.50), "rtt_ms_p90": _percentile(rtt_all, 0.90),
+                "rtt_ms_p95": _percentile(rtt_all, 0.95), "rtt_ms_p99": _percentile(rtt_all, 0.99),
+                "rtt_samples": len(rtt_all),
+                "buffer_delay_pct": buffer_delay_pct,
                 "paths": per_path,
             })
 

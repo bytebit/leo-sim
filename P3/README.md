@@ -22,7 +22,7 @@ P3/
 │   ├── webapp.py             # 本地 Web 界面后端（标准库 http.server：/api/overview | slice | experiments | run）
 │   ├── webui.html            # 单页前端（总览 / 切片 / 实验结果 / 在线试跑，离线可用）
 │   └── __init__.py           # __version__ = 0.3.1-p3epsilon
-├── tests/                    # pytest 31 项：packet_engine 10 + slice_builder 2 + transport_engine 16 + webapp 3
+├── tests/                    # pytest 32 项：packet_engine 10 + slice_builder 2 + transport_engine 17 + webapp 3
 ├── scripts/
 │   ├── run_p3_alpha.sh       # 复现 P3-alpha 全部步骤（约 4–6 分钟）
 │   ├── run_p3_alpha.py       # 可断点续跑的逐 (mode, rate) 扫描驱动
@@ -30,13 +30,15 @@ P3/
 │   ├── run_p3_gamma.py       # P3-gamma：outage（12 次）/ fairness（4 次）run / all / aggregate（约 15 s）
 │   ├── run_p3_delta.py       # P3-delta：中断相位扫描 / DTN 速率与缓冲对照 / 周期中断 / IW-32（19 次，约 12 s）
 │   ├── run_p3_epsilon.py     # P3-epsilon/zeta：P1 接触间隙驱动的切片；--dataset prefix（5,952 星）/ full（10,532 星），含 resume 变体
-│   └── run_p3_eta.py         # P3-eta：全目录接触间隙事件集成（18 事件 × tcp/quic/dtn）+ bootstrap CI
+│   ├── run_p3_eta.py         # P3-eta：全目录接触间隙事件集成（18 事件 × tcp/quic/dtn）+ bootstrap CI
+│   └── l4_replay_gen.py      # P3-theta：L4 真实协议栈回放生成器（tc/netem + netns + iperf3/quiche 模板）
 ├── results/                  # P3-alpha 结果：s1_headroom、s1_maxdemand、s1_maxdemand_longburst、logs
 ├── results_beta/             # P3-beta 结果：slices、runs/<slice>__<variant>/、beta_summary.{csv,json}
 ├── results_gamma/            # P3-gamma 结果：outage/、fairness/、gamma_outage.{csv,json}、gamma_fairness.{csv,json}
 ├── results_delta/            # P3-delta 结果：runs/<variant>.{summary,row}.json、delta_summary.{csv,json}
 ├── results_epsilon/          # P3-epsilon/zeta 结果：prefix（10 个变体）与 full/（完整目录，10 个变体）的切片/元数据/runs/summary
 ├── results_eta/              # P3-eta 结果：p2_trace 缓存、18 个选中事件、rows.jsonl（54 行）、eta_by_protocol / eta_by_bucket（bootstrap CI）
+├── results_l4_replay/        # P3-theta 生成的 L4 回放脚本与 manifest（s1_maxdemand，gap 0.25 s；需在 root 机上执行）
 └── docs/
     ├── P3_阶段报告.md          # alpha：模型、近似、S1 两条切片结果、限制与 P3-beta 计划
     ├── P3_beta_阶段报告.md     # beta：传输抽象、容量缩放、18 次运行结果与解读、限制与下一步
@@ -44,14 +46,15 @@ P3/
     ├── P3_delta_阶段报告.md    # delta：中断相位、DTN 速率/缓冲对照、周期中断、IW-32 对照（19 次）
     ├── P3_epsilon_阶段报告.md  # epsilon：P1 TLE 接触区间驱动的 25 s 接触中断（S6 前缀 TLE 切片）
     ├── P3_zeta_阶段报告.md     # zeta：完整 10,532 目录的 35 s 接触中断 + 间隙后 resume 恢复
-    └── P3_eta_阶段报告.md      # eta：全目录接触间隙事件集成（326 事件 → 18 抽样）+ 95% bootstrap CI
+    ├── P3_eta_阶段报告.md      # eta：全目录接触间隙事件集成（326 事件 → 18 抽样）+ 95% bootstrap CI
+    └── P3_theta_阶段报告.md    # theta：ISTN 指标（transfer efficiency/RTT 分位/buffer-delay %）+ L4 回放生成器
 ```
 
 ## 快速开始
 
 ```bash
 cd P3
-python3 -m pytest -q                       # 31 passed
+python3 -m pytest -q                       # 32 passed
 
 # ---------- K3-alpha：CBR 切片 ----------
 python3 -m leo_p3.cli build --p2-config ../P2/configs/s1_flow.yaml --protocol sp \
@@ -87,6 +90,10 @@ python3 scripts/run_p3_eta.py build       # 缓存 P2 全目录 trace，枚举 3
 python3 scripts/run_p3_eta.py run --budget-s 20   # 54 次运行（18 事件 × tcp/quic/dtn），可续跑
 python3 scripts/run_p3_eta.py aggregate   # 每协议均值 + 95% bootstrap CI + 间隙分桶
 
+# ---------- K3-theta：ISTN 指标（已入 transport 汇总）+ L4 回放生成器 ----------
+python3 scripts/l4_replay_gen.py --slice results_beta/slices/s1_maxdemand.json --cap-scale 1e-3 \
+    --gap 0.25 --gap-start 0.5 --active 2.0 --outdir results_l4_replay/s1_maxdemand_gap0.25
+
 # ---------- 本地 Web 界面（使用手册：../用户手册.md） ----------
 python3 -m leo_p3.webapp --port 8765       # 浏览器打开 http://127.0.0.1:8765/
 ```
@@ -112,6 +119,7 @@ python3 -m leo_p3.webapp --port 8765       # 浏览器打开 http://127.0.0.1:87
 - **MPQUIC**：每路径独立 cwnd/`wire`/丢包检测/恢复，流级 `seq` 共享；调度器 `round_robin`（cwnd 与令牌都可用才发）、`min_rtt`（优先 `srtt` 最小且 cwnd 未满的路径，令牌不足则等待首选路径，仅在首选 cwnd 满时溢出）、`redundant`（每 `seq` 在所有路径各发一份，接收端按 `seq` 去重）。
 - **Pacing**（选项，beta 实验默认开）：令牌桶 `rate = gain·cwnd/srtt`（慢启动 gain 2.0、拥塞避免 1.25，突发 10 MSS），仅作用于新数据。
 - `pto_max_interval_s`（选项，默认 `None`）：给 QUIC/MPQUIC 的 PTO 指数退避设上限（epsilon 接触实验中取 1.0 s）。
+- **ISTN 指标**（每流汇总）：`transfer_efficiency`（=1−重传率）、RTT 分位 `rtt_ms_p50/p90/p95/p99`（`rtt_ms_mean`、`rtt_min_ms`、`rtt_samples`）、`buffer_delay_pct` = 100·(mean RTT − min RTT)/min RTT（RFC 6349 式基线近似）。
 - ACK 只走反向传播时延（不排队、不丢失）；无握手、流控、HOL、AQM/ECN。
 
 **容量缩放**：传输实验对切片容量与背景同乘 `cap_scale`（`s1_maxdemand` 1e-3、`s1_headroom` 5e-4），保持残差/容量比例、buffer 时间与传播时延不变，把 BDP 从真实的 650k–1.6M 分组缩到 217/405 分组以便在 2 核 VM 上计算；同一切片内所有协议一致，结论是相对比较（详见 beta 报告 §3、§7）。
@@ -140,3 +148,4 @@ cd P3 && python3 -m leo_p3.webapp --port 8765    # 浏览器打开 http://127.0.
 - **epsilon**（[docs/P3_epsilon_阶段报告.md](docs/P3_epsilon_阶段报告.md)）：P1 真实接触轨迹驱动——S6 前缀 TLE 世界（5,952 星、11,656 条 ISL 边）的 `s6_10min` 接触表有 531 个接触间隙（15–35 s，中位 25 s；S1 Walker 90 min 表则没有任何间隙）。选 OD 12→13（36 跳，63.45 ms，epoch 8 路径最小残差 75.04 Gbps，`cap_scale=6.66e-4` → 50 Mbps），把 25 s 间隙 [530, 555] s 映射为边 8942 的 `outages`。结果：无间隙时 DTN/CBR 0.0500、TCP 0.0141、QUIC 0.0184 Gbps；有间隙时 TCP/QUIC 各只发出 310 包（15 次 RTO / 26 次 PTO，重传率 36% / 32%），间隙后全部送达但 goodput 0.0015；DTN 用 3000 ms 保管缓冲送完全部 10,417 个 bundle（零丢包，p50 25.21 s / p95 25.48 s）；CBR 送达率 0.257（丢 7,739）。
 - **zeta**（[docs/P3_zeta_阶段报告.md](docs/P3_zeta_阶段报告.md)）：完整 10,532 TLE 目录（新增 `P2/configs/s6_full_tle_flow.yaml`，20,550 条 ISL 候选边、1,403 个接触间隙），选 OD 13→17（12 跳、19.18 ms、epoch 6 路径最小残差 80 Gbps、`cap_scale=6.25e-4` → 50 Mbps），35 s 间隙 [370, 405] s。无间隙：TCP 0.0190、QUIC 0.0301、DTN/CBR 0.0500 Gbps（p50≈20.3 ms）；有间隙：TCP 0.0057、QUIC 0.0069 Gbps（送达率 1.0；21 次 RTO / 38 次 PTO，重传率 23% / 19%；QUIC 的 srtt 被延迟 ACK 拉到 35 s），DTN 0.0500、p50=p95=35.02 s、零丢包，CBR 送达率 0.254（丢 7,770）。resume 变体（间隙后再发 1 s）：TCP 新发 508 包（1,180→1,688，从 1 MSS 慢启动），QUIC 只新增 14 包（1,443→1,457，srtt 5.4 s 污染 + 拥塞避免爬升）；前缀数据集上两者接近（+51 / +57），说明 resume 排序依赖 RTT 与恢复时 srtt 状态。
 - **eta**（[docs/P3_eta_阶段报告.md](docs/P3_eta_阶段报告.md)）：完整 10,532 目录的接触间隙事件集成——326 个（OD，间隙）事件（194 个 OD，15/25/35 s 三种间隙），按间隙长度分层、OD 互不重复抽 18 个 × {tcp, quic, dtn} = 54 次运行，bootstrap 95% CI：DTN 18/18 送达 1.000、goodput 0.0500 Gbps [0.0500, 0.0500]、零重传/超时（时延 ≈ 间隙 + 50 ms）；QUIC 送达 1.000 [1.000, 1.000]、goodput 0.0040 [0.0030, 0.0051]、超时均值 27.2；TCP 送达 0.986 [0.970, 1.000]（16.7% 事件 <1）、goodput 0.0038 [0.0029, 0.0048]、超时均值 15.4。goodput 的 CI 在 TCP/QUIC 间完全重叠，二者差异体现在送达尾部/重传/超时上。
+- **theta**（[docs/P3_theta_阶段报告.md](docs/P3_theta_阶段报告.md)）：ISTN 风格指标进入传输汇总（`transfer_efficiency`、`rtt_ms_p50/p90/p95/p99`、`buffer_delay_pct`）——s1_maxdemand 1.5 s 运行中 TCP 效率 0.955 / p95 37.97 ms / 缓冲时延 1.08%，QUIC 效率 0.967 / p95 48.03 ms / 3.05%；L4 回放生成器 `l4_replay_gen.py` 把切片 + 间隙翻译为 `tc netem`+`ip netns` 测试台（`setup.sh`/`outage.sh`/`run.sh`/`cleanup.sh`，s1_maxdemand 7 跳 18.09 ms、hop6 57444 kbit/s / 1.964 ms / 83 包），已 `bash -n` 语法检查（本沙箱无 netns 权限，需在 root 机执行）。

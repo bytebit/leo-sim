@@ -19,6 +19,7 @@
 - **同一路径上的两种保真度。** 多 epoch 的**流级**引擎（流体队列、六种路由基线、共享关口站容量）与**分组级切片**：把一条 OD 路径（外加一条边不相交的备用路径）变成排队网络，由流级负载轨迹驱动。
 - **有机制级证据的传输抽象。** CBR、TCP-SACK、QUIC（RFC 9002 风格丢包检测 + PTO）、MPQUIC（round-robin / min-RTT / redundant）、DTN 存储-转发；pacing、RTO/PTO，以及逐字节的解析一致性核对。
 - **接触/中断研究。** `LinkSpec.outages` 中断窗口可由 P1 TLE 接触表直接驱动——15–35 s 接触间隙、周期中断、间隙后 resume——比较 TCP、QUIC、DTN 与 CBR。
+- **ISTN 风格的传输指标。** 每个传输汇总都报告 `transfer_efficiency`（= 1 − 重传率）、RTT 分位（`rtt_ms_p50/p90/p95/p99`，附 `rtt_ms_mean`、`rtt_min_ms`、`rtt_samples`）与 `buffer_delay_pct` = 100·(mean RTT − min RTT)/min RTT——对应 IETF BMWG ISTN 传输基准草案的关键列。
 - **可复现、轻量。** 确定性引擎、CSV/JSON 输出、可断点续跑的实验驱动、纯标准库的本地 Web 控制台与完整用户手册；分组级层**除 Python 标准库外不依赖任何第三方包**。
 
 ---
@@ -124,7 +125,7 @@ LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段
 - 已发表的表大多是单次确定性运行；多次运行/置信区间与实测校准（Starlink / WetLinks）在路线图上。
 - K3 切片内不建模路由重收敛；拓扑动态通过 K2 的 epoch 变化与 `LinkSpec.outages` 进入。
 
-**路线图。** L4 真实栈回放 + IETF BMWG ISTN 指标（尾 RTT、传输效率、缓冲时延占比）→ 统计区间 → 接触计划 / CGR-TEG 路由与 15 s 切换周期模型 → 链路预算/Doppler → 实测校准 → 带 `CITATION.cff` 的开放 artifact。
+**路线图。** 在有权限的机器上执行生成的 L4 回放（`P3/scripts/l4_replay_gen.py` → `tc/netem` + `ip netns` + iperf3 / quiche）并与抽象模型对照校准 → K3 内 CUBIC/BBR 抽象 → 接触计划 / CGR-TEG 路由与 15 s 切换周期模型 → 链路预算/Doppler → 实测校准 → `CITATION.cff`。
 
 ---
 
@@ -133,7 +134,7 @@ LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段
 | 文档 | 内容 |
 |---|---|
 | [`用户手册.md`](用户手册.md) | 全系统使用手册：环境、P1/P2/P3 用法、参数、结果字段、FAQ、扩展指南 |
-| [`P3/docs/`](P3/docs/) | 七份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md)、[`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md) |
+| [`P3/docs/`](P3/docs/) | 八份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md)、[`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md)、[`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md)、[`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md)、[`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
 | [`LEO仿真系统设计目标与用户需求_调研.md`](LEO仿真系统设计目标与用户需求_调研.md) | 文献与标准调研：6 类用户、12 条设计目标 G1–G12、与 Hypatia / StarryNet / xeoverse / RHONE / LEOCraft / StarPerf 的能力矩阵、差距分析（20 条出处） |
 | `P1/README.md`、`P2/README.md`、`P3/README.md` | 各层 README，含命令与结果摘要 |

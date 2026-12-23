@@ -241,3 +241,24 @@ def test_quic_pto_cap_shortens_recovery_after_long_outage():
     assert capped["queue_drops"] > 0
     assert capped["latency_ms_p95"] < uncapped["latency_ms_p95"]
     assert capped["paths"][0]["timeouts"] > uncapped["paths"][0]["timeouts"]
+
+
+def test_istn_metrics_present_and_consistent():
+    # queue-building QUIC transfer on a 1 Gbps link (10 ms RTT, 50-packet buffer)
+    links = [LinkSpec(0, 1.0, 5.0, 60_000)]
+    flow = TransportFlowSpec(0, [[0]], protocol="quic", start_s=0.0, end_s=0.2, app_rate_gbps=1e6,
+                             init_cwnd_packets=32, pacing=True)
+    f = TransportSliceSimulator(links, [flow], 0.4).run()["flows"][0]
+    assert f["rtt_samples"] > 10
+    assert f["rtt_ms_p50"] == pytest.approx(10.0, abs=1.0)      # propagation RTT 2 x 5 ms
+    assert f["rtt_ms_p50"] <= f["rtt_ms_p95"] <= f["rtt_ms_p99"]
+    assert f["rtt_min_ms"] >= 9.9 and f["rtt_min_ms"] <= f["rtt_ms_mean"]
+    assert f["transfer_efficiency"] == pytest.approx(1.0 - f["retransmission_ratio"])
+    assert f["buffer_delay_pct"] >= 0.0
+    assert f["paths"][0]["rtt_samples"] == f["rtt_samples"]
+
+    # DTN has no ACKs -> zero RTT samples, zero buffer delay, no retransmissions
+    dflow = TransportFlowSpec(0, [[0]], protocol="dtn", start_s=0.0, end_s=0.05, app_rate_gbps=0.5)
+    df = TransportSliceSimulator(links, [dflow], 0.2).run()["flows"][0]
+    assert df["rtt_samples"] == 0 and df["buffer_delay_pct"] == 0.0
+    assert df["transfer_efficiency"] == 1.0

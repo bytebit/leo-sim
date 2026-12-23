@@ -1,0 +1,82 @@
+{
+  "slice": "results_beta/slices/s1_maxdemand.json",
+  "path_hops": 7,
+  "cap_scale": 0.001,
+  "buffer_ms": 10.0,
+  "active_s": 2.0,
+  "gap_s": 0.25,
+  "gap_start_s": 0.5,
+  "outage_hop": 6,
+  "total_one_way_delay_ms": 18.095,
+  "hops": [
+    {
+      "idx": 0,
+      "link_id": 6338,
+      "kind": "gs",
+      "residual_gbps": 0.05893694728306885,
+      "rate_kbit": 58937,
+      "delay_ms": 4.3005090712242895,
+      "limit_pkts": 83
+    },
+    {
+      "idx": 1,
+      "link_id": 3486,
+      "kind": "isl",
+      "residual_gbps": 0.1763044674996205,
+      "rate_kbit": 176304,
+      "delay_ms": 1.3161028812479894,
+      "limit_pkts": 208
+    },
+    {
+      "idx": 2,
+      "link_id": 3530,
+      "kind": "isl",
+      "residual_gbps": 0.1763044674996205,
+      "rate_kbit": 176304,
+      "delay_ms": 1.315243682961793,
+      "limit_pkts": 208
+    },
+    {
+      "idx": 3,
+      "link_id": 3574,
+      "kind": "isl",
+      "residual_gbps": 0.1763044674996205,
+      "rate_kbit": 176304,
+      "delay_ms": 1.3144141583093236,
+      "limit_pkts": 208
+    },
+    {
+      "idx": 4,
+      "link_id": 3618,
+      "kind": "isl",
+      "residual_gbps": 0.17774556008748707,
+      "rate_kbit": 177746,
+      "delay_ms": 1.3136144157619025,
+      "limit_pkts": 208
+    },
+    {
+      "idx": 5,
+      "link_id": 494,
+      "kind": "isl",
+      "residual_gbps": 0.1887898645265977,
+      "rate_kbit": 188790,
+      "delay_ms": 6.570952466652152,
+      "limit_pkts": 208
+    },
+    {
+      "idx": 6,
+      "link_id": 6345,
+      "kind": "gs",
+      "residual_gbps": 0.05744430161023722,
+      "rate_kbit": 57444,
+      "delay_ms": 1.9643055229892434,
+      "limit_pkts": 83
+    }
+  ],
+  "notes": [
+    "residual rate = (cap_eff[0] - bg[0]) * cap_scale",
+    "limit = buffer_ms * cap_eff[0]*scale / 8 / 1200",
+    "outage implemented as netem loss 100% on hop egress, then restored",
+    "requires root + iproute2 + iperf3 (+ tcp_bbr); QUIC binary not included"
+  ]
+}
