@@ -14,9 +14,9 @@
 
 如果你是刚进入低轨卫星网络方向的同学，先读中文学习区 [`learn/`](learn/README.md)。它按模拟器使用的顺序，把本仓库涉及的每一个专业名词都从零讲清楚：
 
-- **9 章正文** —— 轨道与开普勒、Walker 合成星座 · TLE 与 SGP4 · 坐标系、时间与可见性 · 激光星间链路与接触区间 · 图与路由 · OD 流量与流级仿真（K2）· 切片与分组传输（K3）· 统计口径与可复现 · 9 个动手 Lab
-- **9 个 Lab** —— 可直接运行的命令：解剖一条 TLE、Walker vs TLE 拓扑、接触删失、硬件参数灵敏度、六种路由协议、注册新协议 `hop_count`、切片扫描、0.5 s 中断下的 TCP/QUIC/DTN、bootstrap 置信区间
-- **[术语表](learn/术语表.md)** —— 约 140 个中英对照词条，一句话解释 + 章节出处
+- **10 章正文** —— 轨道与开普勒、Walker 合成星座 · TLE 与 SGP4 · 坐标系、时间与可见性 · 激光星间链路与接触区间 · 图与路由 · OD 流量与流级仿真（K2）· **什么是 K3 切片**与分组传输（CBR/TCP/QUIC/MPQUIC/DTN、CUBIC/BBR/HyStart、L4 回放）· 统计口径与可复现 · 动手 Lab · **如何接入并测试一个新路由协议**
+- **11 个 Lab** —— 可直接运行的命令：解剖一条 TLE、Walker vs TLE 拓扑、接触删失、硬件参数灵敏度、六种路由协议、注册新协议 `hop_count`、切片扫描、0.5 s 中断下的 TCP/QUIC/DTN、bootstrap 置信区间、读 iota 的 L4-vs-K3 对照、编写并测试自己的路由协议
+- **[术语表](learn/术语表.md)** —— 约 160 个中英对照词条，一句话解释 + 章节出处
 - 三条阅读路线：约 40 分钟速览 · 约 3 小时入门（第 1–7 章 + Lab 1/3/5）· 约 1 周精读
 
 关键术语首次出现时给出英文原名，Lab 命令与编程语言无关。发现讲得不对或不清楚，欢迎提 issue。
@@ -50,7 +50,7 @@ P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 ι） + Web
            · η（全目录间隙事件集成 + bootstrap 95% CI）· θ（ISTN 指标、L4 回放生成器）
            · ι（root 主机实测 L4 回放 vs K3；CUBIC/BBR 拥塞控制抽象）
                                                               （leo_p3，38 项测试）
-learn/    初学者学习区（中文）：9 章正文、9 个 Lab、约 140 词术语表
+learn/    初学者学习区（中文）：10 章正文、11 个 Lab、约 160 词术语表
 P1/configs, P2/configs            场景 YAML（s0 smoke、s1 1.6k、s4 50k、s5 100k、s6 TLE 等）
 P3/scripts                        可续跑的实验驱动（alpha … iota）
 P3/leo_p3/webapp.py, webui.html   本地 Web 控制台
@@ -154,7 +154,7 @@ LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段
 
 | 文档 | 内容 |
 |---|---|
-| [`learn/`](learn/README.md) | 初学者学习区（中文）：9 章正文、9 个 Lab、术语表——刚接触 LEO 从这里开始 |
+| [`learn/`](learn/README.md) | 初学者学习区（中文）：10 章正文、11 个 Lab、术语表——刚接触 LEO 从这里开始 |
 | [`用户手册.md`](用户手册.md) | 全系统使用手册：环境、P1/P2/P3 用法、参数、结果字段、FAQ、扩展指南 |
 | [`P3/docs/`](P3/docs/) | 九份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md)、[`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md)、[`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md)、[`P3_iota_阶段报告.md`](P3/docs/P3_iota_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md)、[`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md)、[`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
