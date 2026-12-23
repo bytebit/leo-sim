@@ -205,6 +205,32 @@ def _parse_qdisc_timeline(raw: Path):
     return rows
 
 
+def _parse_quiche_post(d: Path):
+    """quiche POST upload (client sends 24 MiB; shaped direction = the slice path)."""
+    rows = []
+    qdir = d / "raw_quiche_post"
+    if not qdir.exists():
+        return rows
+    for f in sorted(qdir.glob("quiche_post_*.txt")):
+        m = re.match(r"quiche_post_(?P<cc>[a-z]+)_gap(?P<gap>[\d.]+)\.txt", f.name)
+        if not m:
+            continue
+        lines = [ln.strip() for ln in f.read_text().splitlines() if ln.strip()]
+        me = re.search(r"elapsed_s=([\d.]+)", lines[0]) if lines else None
+        rc = re.search(r"rc=(-?\d+)", lines[0]) if lines else None
+        if me is None:
+            continue
+        elapsed = float(me.group(1))
+        size = int(lines[1]) if len(lines) > 1 and lines[1].isdigit() else 0
+        rows.append({"cc": m.group("cc"), "gap_s": float(m.group("gap")),
+                     "rc": int(rc.group(1)) if rc else None,
+                     "payload_bytes": size,
+                     "completed": bool(rc and rc.group(1) == "0"),
+                     "elapsed_s": round(elapsed, 3),
+                     "mbps": round(size * 8.0 / elapsed / 1e6, 2) if elapsed > 0 and size else 0.0})
+    return rows
+
+
 def _parse_quiche(d: Path):
     """quiche (Rust) HTTP/3 download: one txt per run with rc / elapsed_s / response bytes."""
     rows = []
@@ -244,6 +270,7 @@ def main(argv=None) -> int:
     traj = _parse_traj(raw)
     quic = _parse_quic(d)
     quiche = _parse_quiche(d)
+    quiche_post = _parse_quiche_post(d)
     timeline = _parse_qdisc_timeline(raw)
     qdisc = _parse_qdisc(raw)
     if qdisc:
@@ -266,6 +293,7 @@ def main(argv=None) -> int:
     write_csv(d / "l4_qdisc_drops.csv", qdisc)
     write_csv(d / "l4_quic_summary.csv", quic)
     write_csv(d / "l4_quiche_summary.csv", quiche)
+    write_csv(d / "l4_quiche_post_summary.csv", quiche_post)
     write_csv(d / "l4_qdisc_timeline.csv", timeline)
     (d / "l4_summary.json").write_text(json.dumps({"bottleneck_mbps": BOTTLENECK_KBIT / 1000.0,
                                                     "reps": reps, "summary": summary}, indent=2), encoding="utf-8")
