@@ -1,0 +1,62 @@
+[
+  {
+    "cc": "cubic",
+    "gap_s": 0.0,
+    "l4_sent_mbps": 56.76,
+    "l4_recv_mbps": 49.91,
+    "l4_retrans_ratio": 0.0,
+    "k3_goodput_gbps": 0.0083,
+    "k3_goodput_mbps": 8.27,
+    "l4_over_k3_goodput": 6.867,
+    "k3_delivery_ratio": 1.0,
+    "k3_retransmission_ratio": 0.0,
+    "k3_queue_drops": 0,
+    "k3_recoveries": 0,
+    "k3_final_cwnd_packets": 35.0
+  },
+  {
+    "cc": "cubic",
+    "gap_s": 0.25,
+    "l4_sent_mbps": 33.82,
+    "l4_recv_mbps": 29.31,
+    "l4_retrans_ratio": 0.027,
+    "k3_goodput_gbps": 0.0064,
+    "k3_goodput_mbps": 6.44,
+    "l4_over_k3_goodput": 5.251,
+    "k3_delivery_ratio": 1.0,
+    "k3_retransmission_ratio": 0.0233,
+    "k3_queue_drops": 0,
+    "k3_recoveries": 0,
+    "k3_final_cwnd_packets": 30.9
+  },
+  {
+    "cc": "reno",
+    "gap_s": 0.0,
+    "l4_sent_mbps": 56.76,
+    "l4_recv_mbps": 50.53,
+    "l4_retrans_ratio": 0.0,
+    "k3_goodput_gbps": 0.0143,
+    "k3_goodput_mbps": 14.28,
+    "l4_over_k3_goodput": 3.973,
+    "k3_delivery_ratio": 1.0,
+    "k3_retransmission_ratio": 0.0,
+    "k3_queue_drops": 0,
+    "k3_recoveries": 0,
+    "k3_final_cwnd_packets": 83.3
+  },
+  {
+    "cc": "reno",
+    "gap_s": 0.25,
+    "l4_sent_mbps": 36.69,
+    "l4_recv_mbps": 31.53,
+    "l4_retrans_ratio": 0.0691,
+    "k3_goodput_gbps": 0.0061,
+    "k3_goodput_mbps": 6.1,
+    "l4_over_k3_goodput": 6.019,
+    "k3_delivery_ratio": 1.0,
+    "k3_retransmission_ratio": 0.0327,
+    "k3_queue_drops": 0,
+    "k3_recoveries": 0,
+    "k3_final_cwnd_packets": 40.7
+  }
+]

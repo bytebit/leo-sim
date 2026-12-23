@@ -399,3 +399,32 @@ def test_hystart_exits_slow_start_on_delay_increase():
     for k in range(20):
         te._hystart_rtt_sample(p2, 0.050, 0.2 + k * 0.005, mss)
     assert p2.hs_done is False and p2.ssthresh == float("inf")
+
+
+def test_hystart_ack_train_detector():
+    from collections import deque
+    from types import SimpleNamespace
+    import leo_p3.transport_engine as te
+
+    mss = 1200
+
+    def fresh(cwnd_pkts=100):
+        return SimpleNamespace(cwnd=cwnd_pkts * mss, ssthresh=float("inf"), srtt=0.04, hs_done=False,
+                               hs_base_rtt=0.04, hs_rtt_window=deque(), hs_last_ack=None, hs_round_start=0.0,
+                               cc="cubic", cubic_wmax=0.0, cubic_k=0.0, cubic_epoch=0.0)
+
+    # a train of back-to-back ACKs (1 ms apart) lasting > base_rtt/16 (2.5 ms) exits slow start
+    p = fresh()
+    for k in range(6):
+        te._hystart_ack_train(p, 1.0 + 0.001 * k, mss)
+    assert p.hs_done is True and p.ssthresh == 100 * mss
+    # ACKs spaced 5 ms apart are not a train: nothing happens
+    p2 = fresh()
+    for k in range(10):
+        te._hystart_ack_train(p2, 1.0 + 0.005 * k, mss)
+    assert p2.hs_done is False
+    # below 16 MSS the detector is inactive
+    p3 = fresh(cwnd_pkts=8)
+    for k in range(10):
+        te._hystart_ack_train(p3, 1.0 + 0.001 * k, mss)
+    assert p3.hs_done is False

@@ -66,6 +66,7 @@ class TransportFlowSpec:
     pto_max_interval_s: float | None = None   # optional cap on the exponentially backed-off PTO
     cc: str = "reno"                 # congestion control: reno | cubic | bbr (tcp/quic/mpquic)
     hystart: bool = False            # delay-based slow-start exit (Reno/CUBIC); off by default
+    hystart_ack_train: bool = False  # HyStart ACK-train detector (only with hystart=True)
     meta: dict = field(default_factory=dict)
 
 
@@ -325,6 +326,7 @@ HYSTART_MIN_CWND_PACKETS = 16     # HyStart only after cwnd has grown past this
 HYSTART_DELAY_MIN_S = 0.0015      # absolute RTT-increase threshold (1.5 ms)
 HYSTART_DELAY_FRAC = 0.03125      # relative threshold: 1/32 of the base RTT
 HYSTART_WINDOW_FRAC = 0.25        # delay-increase window: 1/4 of SRTT
+HYSTART_ACK_DELTA_S = 0.002       # ACKs closer than this belong to the same ACK train (Linux: 2 ms)
 
 
 def _hystart_rtt_sample(path, rtt_s: float, now: float, mss: int) -> None:
@@ -351,13 +353,40 @@ def _hystart_rtt_sample(path, rtt_s: float, now: float, mss: int) -> None:
         rmin = min(r for _, r in win)
         thresh = max(HYSTART_DELAY_MIN_S, HYSTART_DELAY_FRAC * path.hs_base_rtt)
         if rmin > path.hs_base_rtt + thresh:
-            cwnd_before = path.cwnd
-            path.ssthresh = cwnd_before          # enter congestion avoidance at the current cwnd
-            if path.cc == "cubic":
-                path.cubic_wmax = cwnd_before
-                path.cubic_k = 0.0
-                path.cubic_epoch = now
-            path.hs_done = True
+            _hystart_exit(path, now, mss)
+
+
+def _hystart_exit(path, now: float, mss: int) -> None:
+    """Enter congestion avoidance at the current cwnd (no loss, no retransmission)."""
+    cwnd_before = path.cwnd
+    path.ssthresh = cwnd_before
+    if path.cc == "cubic":
+        path.cubic_wmax = cwnd_before
+        path.cubic_k = 0.0
+        path.cubic_epoch = now
+    path.hs_done = True
+
+
+def _hystart_ack_train(path, now: float, mss: int) -> None:
+    """HyStart ACK-train detector (Linux: `now - last_ack <= 2 ms` sustained for > base RTT/16).
+
+    Back-to-back ACKs mean a full queue is building; exit slow start once the train has lasted
+    longer than base_rtt / 16.  The train restarts whenever an ACK gap exceeds 2 ms.
+    """
+    if path.hs_done:
+        return
+    if (path.cwnd >= path.ssthresh or path.cwnd < HYSTART_MIN_CWND_PACKETS * mss
+            or path.hs_base_rtt is None):
+        path.hs_last_ack = now
+        path.hs_round_start = now
+        return
+    if path.hs_last_ack is not None and now - path.hs_last_ack <= HYSTART_ACK_DELTA_S:
+        if now - path.hs_round_start > path.hs_base_rtt / 16.0:
+            _hystart_exit(path, now, mss)
+            return
+    else:
+        path.hs_round_start = now
+    path.hs_last_ack = now
 
 
 class _PathCtl:
@@ -372,7 +401,7 @@ class _PathCtl:
                  "bbr_full_bw", "bbr_full_bw_cnt", "bbr_cycle_idx", "bbr_cycle_time", "bbr_probe_rtt_end",
                  "bbr_pacing_gain", "bbr_cwnd_gain", "bbr_rtprop", "bbr_rtt_window", "bbr_rtprop_time",
                  "bbr_recovery_until", "retx_pending", "ready_at",
-                 "hs_done", "hs_base_rtt", "hs_rtt_window")
+                 "hs_done", "hs_base_rtt", "hs_rtt_window", "hs_last_ack", "hs_round_start")
 
     def __init__(self, path_id: int, edges: list[int], prop_s: float, rev_s: float, mss: int, spec: TransportFlowSpec):
         self.path_id = path_id
@@ -440,9 +469,11 @@ class _PathCtl:
         self.bbr_recovery_until = 0.0   # packet-conservation window after a loss event
         self.retx_pending: deque = deque()   # BBR: lost data seqs queued for paced retransmission
         self.ready_at: float | None = None   # earliest pending SEND_READY pushed by pacing (dedupe)
-        self.hs_done = False            # HyStart: slow start already exited on delay increase
+        self.hs_done = False            # HyStart: slow start already exited on delay/ack-train
         self.hs_base_rtt: float | None = None
         self.hs_rtt_window: deque = deque()   # (time, rtt) samples of the last SRTT
+        self.hs_last_ack: float | None = None # ACK-train detector state
+        self.hs_round_start = 0.0
 
 
 class _FlowState:
@@ -935,6 +966,8 @@ class TransportSliceSimulator:
             """TCP-SACK ACK processing: cumulative + SACK ranges, 3-packet SACK loss threshold."""
             mss = fs.packet_bytes
             spec = fs.spec
+            if spec.hystart and spec.hystart_ack_train:
+                _hystart_ack_train(path, now, mss)
             newly: dict[int, _Rec] = {}
             for s in list(path.in_flight.keys()):
                 if s <= cum or _in_ranges(s, ranges):
@@ -1050,6 +1083,8 @@ class TransportSliceSimulator:
             """QUIC/MPQUIC ACK processing: cumulative wire number + ACK ranges; RFC 9002-style loss detection."""
             mss = fs.packet_bytes
             spec = fs.spec
+            if spec.hystart and spec.hystart_ack_train:
+                _hystart_ack_train(path, now, mss)
             newly: dict[int, _Rec] = {}
             # cumulative wire prefix (queue is in increasing wire order, lazy deletion)
             while path.flight_order:

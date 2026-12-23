@@ -4,7 +4,7 @@
 
 真实 TLE 拓扑与接触区间（P1）→ 流级路由（P2，*K2*）→ 分组级切片，含 CBR / TCP-SACK / QUIC / MPQUIC / DTN 抽象（P3，*K3*），并附带本地 Web 控制台。
 
-> 研究原型 —— 2026 年 12 月，α–ι 增量。P1 12 项测试 · P2 8 项测试 · P3 37 项测试（全部通过）。
+> 研究原型 —— 2026 年 12 月，α–ι 增量。P1 12 项测试 · P2 8 项测试 · P3 38 项测试（全部通过）。
 
 [English](README.md) | **简体中文**
 
@@ -49,7 +49,7 @@ P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 ι） + Web
            · ε/ζ（P1 接触间隙驱动，前缀与完整目录）
            · η（全目录间隙事件集成 + bootstrap 95% CI）· θ（ISTN 指标、L4 回放生成器）
            · ι（root 主机实测 L4 回放 vs K3；CUBIC/BBR 拥塞控制抽象）
-                                                              （leo_p3，37 项测试）
+                                                              （leo_p3，38 项测试）
 learn/    初学者学习区（中文）：9 章正文、9 个 Lab、约 140 词术语表
 P1/configs, P2/configs            场景 YAML（s0 smoke、s1 1.6k、s4 50k、s5 100k、s6 TLE 等）
 P3/scripts                        可续跑的实验驱动（alpha … iota）
@@ -73,7 +73,7 @@ python3 -m pip install -r P1/requirements.txt        # P2 使用同一组依赖
 
 (cd P1 && python3 -m pytest -q)                      # 12 passed
 (cd P2 && python3 -m pytest -q)                      # 8 passed
-(cd P3 && python3 -m pytest -q)                      # 37 passed
+(cd P3 && python3 -m pytest -q)                      # 38 passed
 ```
 
 ### 运行三层

@@ -6,7 +6,7 @@
 
 Real-TLE topology and contact intervals (P1) → flow-level routing (P2, *K2*) → packet-level slices with CBR / TCP-SACK / QUIC / MPQUIC / DTN abstractions (P3, *K3*), plus a local web console.
 
-> Research prototype — α–ι increments, December 2026. P1 12 tests · P2 8 tests · P3 37 tests (all green).
+> Research prototype — α–ι increments, December 2026. P1 12 tests · P2 8 tests · P3 38 tests (all green).
 
 ---
 
@@ -49,7 +49,7 @@ P3/        K3 packet-level slice engine + transport abstractions + experiments
            · ε/ζ (P1 contact-gap driven outages, prefix & full TLE)
            · η (full-catalogue gap ensemble, bootstrap 95% CI) · θ (ISTN metrics, L4 replay generator)
            · ι (L4 replay executed on a root host vs K3; CUBIC/BBR cc abstractions)
-                                                                    (leo_p3, 37 tests)
+                                                                    (leo_p3, 38 tests)
 learn/     beginner guide (Chinese): 9 chapters, 9 labs, ~140-term glossary
 P1/configs, P2/configs          scenario YAMLs (s0 smoke, s1 1.6k, s4 50k, s5 100k, s6 TLE …)
 P3/scripts                      resumable experiment drivers (alpha … iota)
@@ -73,7 +73,7 @@ python3 -m pip install -r P1/requirements.txt        # same set for P2
 
 (cd P1 && python3 -m pytest -q)                      # 12 passed
 (cd P2 && python3 -m pytest -q)                      # 8 passed
-(cd P3 && python3 -m pytest -q)                      # 37 passed
+(cd P3 && python3 -m pytest -q)                      # 38 passed
 ```
 
 ### Run the three layers
