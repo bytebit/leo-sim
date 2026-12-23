@@ -58,13 +58,14 @@ P3/docs/, P2/docs/                阶段报告与操作指南（中文）
 用户手册.md                        全系统使用手册（中文）
 LEO仿真系统设计目标与用户需求_调研.md   设计目标/用户需求调研（20 条出处）
 README.md / README.zh-CN.md       英文 / 中文 README
+Dockerfile, .dockerignore         可选容器镜像（python:3.11-slim；构建时跑测试）
 ```
 
 ---
 
 ## 快速开始
 
-环境要求：**Python ≥ 3.10**。P1/P2 需要 `numpy pandas matplotlib PyYAML sgp4 pytest`；P3 与 P1 的 HTTP API 只用标准库。
+环境要求：**Python ≥ 3.10**（3.10 / 3.11 均验证）。P1/P2 需要 `numpy pandas matplotlib PyYAML sgp4 pytest`；P3 与 P1 的 HTTP API 只用标准库。安装后全部离线可跑（冻结的 TLE/SATCAT 快照在 `P1/data/tle/`）；50k/100k 的 P2 场景需要约 5–8 GB 内存。
 
 ```bash
 git clone https://github.com/bytebit/leo-sim.git
@@ -94,7 +95,20 @@ python3 scripts/run_p3_iota.py all --budget-s 30   # CUBIC/BBR 抽象 + 与 L4 �
 python3 -m leo_p3.webapp --port 8765   # 浏览器打开 http://127.0.0.1:8765/
 ```
 
-> P2、P3-beta、P3-epsilon 需要同级的 `../P1`（P2 直接 import `leo_sim`；P3 的实验驱动依赖 P2 轨迹与 P1 的 TLE 接触表）。
+> P2、P3-beta、P3-epsilon 需要同级的 `../P1`（P2 直接 import `leo_sim`；P3 的实验驱动依赖 P2 轨迹与 P1 的 TLE 接触表）。Windows 下请用 WSL2 或 Docker 镜像（驱动脚本是 bash）。Web 界面表格为空时，先 `python3 scripts/run_p3_beta.py build` 生成切片。
+
+### 用 Docker 运行（可选）
+
+根目录的 [`Dockerfile`](Dockerfile)（`python:3.11-slim`）会安装 P1/P2 依赖、复制仓库，并在**构建时**跑一遍三层测试——构建成功即代表镜像可用：
+
+```bash
+docker build -t leo-sim .                          # 约 2–3 分钟（pip 安装 + 59 项测试）
+docker run --rm -it leo-sim                        # 进入容器的 /opt/leo-sim
+docker run --rm leo-sim bash -lc "cd P2 && python3 -m leo_p2.cli compare --config configs/s1_flow.yaml --outdir /tmp/s1_compare"
+docker run --rm -it -p 8765:8765 leo-sim python3 -m leo_p3.webapp --host 0.0.0.0 --port 8765
+```
+
+容器里写的文件随 `--rm` 消失；要保留就挂载宿主目录（`-v "$PWD/out:/out"`）。L4 回放（`tc netem` + `ip netns` + iperf3/quiche，脚本在 `P3/results_l4_replay/`）需要一台有权限的 Linux 主机，而不是容器；回放的冻结结果已在仓库里。
 
 ### Web 控制台
 

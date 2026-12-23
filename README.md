@@ -58,13 +58,14 @@ P3/docs/, P2/docs/              stage reports and how-to guides (Chinese)
 用户手册.md                       full system user manual (Chinese)
 LEO仿真系统设计目标与用户需求_调研.md   design-goals / user-needs survey (Chinese, 20 sources)
 README.md / README.zh-CN.md     English / Chinese README
+Dockerfile, .dockerignore       optional container image (python:3.11-slim; tests run at build time)
 ```
 
 ---
 
 ## Quick start
 
-Requirements: **Python ≥ 3.10**. P1/P2 need `numpy pandas matplotlib PyYAML sgp4 pytest`; P3 and the P1 HTTP API need only the standard library.
+Requirements: **Python ≥ 3.10** (3.10 / 3.11 tested). P1/P2 need `numpy pandas matplotlib PyYAML sgp4 pytest`; P3 and the P1 HTTP API need only the standard library. Everything runs offline after installation (the frozen TLE/SATCAT snapshots are in `P1/data/tle/`). 50k/100k P2 scenarios need ~5–8 GB RAM.
 
 ```bash
 git clone https://github.com/bytebit/leo-sim.git
@@ -94,7 +95,22 @@ python3 scripts/run_p3_iota.py all --budget-s 30   # CUBIC/BBR abstractions + L4
 python3 -m leo_p3.webapp --port 8765   # console at http://127.0.0.1:8765/
 ```
 
-> P2, P3-beta and P3-epsilon need `../P1` to be present (P2 imports `leo_sim` directly; the P3 experiment drivers build on the P2 trace and the P1 TLE contact tables).
+> P2, P3-beta and P3-epsilon need `../P1` to be present (P2 imports `leo_sim` directly; the P3 experiment drivers build on the P2 trace and the P1 TLE contact tables). On Windows use WSL2 or the Docker image (the drivers are bash scripts). If the web console's tables look empty, generate the slices first (`python3 scripts/run_p3_beta.py build`).
+
+### Run with Docker (optional)
+
+A [`Dockerfile`](Dockerfile) (`python:3.11-slim`) installs the P1/P2 requirements, copies the repository and runs the three test suites once at build time — a successful build means the image is ready:
+
+```bash
+docker build -t leo-sim .                          # ~2-3 min (pip install + 59 tests)
+docker run --rm -it leo-sim                        # interactive shell in /opt/leo-sim
+docker run --rm leo-sim bash -lc "cd P2 && python3 -m leo_p2.cli compare --config configs/s1_flow.yaml --outdir /tmp/s1_compare"
+docker run --rm leo-sim bash -lc "cd P3 && python3 -m pytest -q && python3 -m leo_p3.cli --help"
+# the P3 web console (the console binds 127.0.0.1 by default - use --host 0.0.0.0 inside the container):
+docker run --rm -it -p 8765:8765 leo-sim python3 -m leo_p3.webapp --host 0.0.0.0 --port 8765
+```
+
+Files written inside the container disappear with `--rm`; mount a host directory (`-v "$PWD/out:/out"`) to keep results. The L4 replay (`tc netem` + `ip netns` + iperf3/quiche, scripts in `P3/results_l4_replay/`) needs a privileged Linux host, not the container; the frozen L4 results are in the repository.
 
 ### Web console
 

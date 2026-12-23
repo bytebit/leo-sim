@@ -1,0 +1,16 @@
+# version control / secrets
+.git
+.githubkey
+.github/
+
+# caches and local environments
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# large / local-only artefacts (not needed inside the image)
+papers/
+P1/results/
+*.log
