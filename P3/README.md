@@ -9,7 +9,7 @@ C_res(t) = max(0, C_eff(t) - lambda_bg(t))
 - **K3-alpha**（`packet_engine.py`）：CBR 探测流 + FIFO 字节队列/尾部丢弃 + 逐跳传播时延；用于容量/时延/丢包的基线验证。
 - **K3-beta**（`transport_engine.py`）：在同一链路模型上加入 **TCP-SACK / QUIC / MPQUIC** 传输抽象（慢启动、拥塞避免、SACK/ACK 区间丢包检测、RTO/PTO、可选 pacing、多路径调度），与 CBR 对照。
 - **gamma**：链路中断窗口 `LinkSpec.outages`、**DTN 存储-转发抽象**（`protocol="dtn"`：无 ACK/cwnd/重传，逐跳保管缓冲）与多流公平性实验。
-- **iota**（`TransportFlowSpec.cc`）：**CUBIC**（RFC 8312：β=0.7、`W_cubic`、Reno 友好区、fast convergence）与 **BBR**（v1 风格：STARTUP/DRAIN/PROBE_BW/PROBE_RTT、带宽与 RTprop 估计、pacing = gain×btl_bw、paced 重传）拥塞控制抽象；并在 root 主机上**实测执行** L4 回放（iperf3 3.5，Linux TCP cubic/bbr/reno），与 K3 同切片对照。
+- **iota**（`TransportFlowSpec.cc`）：**CUBIC**（RFC 8312：β=0.7、`W_cubic`、Reno 友好区、fast convergence）与 **BBR**（v1 风格：STARTUP/DRAIN/PROBE_BW/PROBE_RTT、带宽与 RTprop 估计、pacing = gain×btl_bw、paced 重传）拥塞控制抽象；可选 `hystart=True`（延迟型慢启动退出，默认关）；并在 root 主机上**实测执行** L4 回放（iperf3 3.5，Linux TCP cubic/bbr/reno + `tc -s` 每跳丢包），与 K3 同切片对照。
 
 ## 目录结构
 
@@ -23,7 +23,7 @@ P3/
 │   ├── webapp.py             # 本地 Web 界面后端（标准库 http.server：/api/overview | slice | experiments | run）
 │   ├── webui.html            # 单页前端（总览 / 切片 / 实验结果 / 在线试跑，离线可用）
 │   └── __init__.py           # __version__ = 0.3.1-p3epsilon
-├── tests/                    # pytest 36 项：packet_engine 10 + slice_builder 2 + transport_engine 21 + webapp 3
+├── tests/                    # pytest 37 项：packet_engine 10 + slice_builder 2 + transport_engine 22 + webapp 3
 ├── scripts/
 │   ├── run_p3_alpha.sh       # 复现 P3-alpha 全部步骤（约 4–6 分钟）
 │   ├── run_p3_alpha.py       # 可断点续跑的逐 (mode, rate) 扫描驱动
@@ -59,7 +59,7 @@ P3/
 
 ```bash
 cd P3
-python3 -m pytest -q                       # 36 passed
+python3 -m pytest -q                       # 37 passed
 
 # ---------- K3-alpha：CBR 切片 ----------
 python3 -m leo_p3.cli build --p2-config ../P2/configs/s1_flow.yaml --protocol sp \
@@ -100,7 +100,7 @@ python3 scripts/l4_replay_gen.py --slice results_beta/slices/s1_maxdemand.json -
     --gap 0.25 --gap-start 0.5 --active 2.0 --outdir results_l4_replay/s1_maxdemand_gap0.25
 
 # ---------- K3-iota：CUBIC / BBR 抽象 + L4 实测对照 ----------
-python3 scripts/parse_l4_replay.py          # 解析 host_run_2026-12-23/ 的 raw → l4_summary.csv / l4_cwnd_trajectory.csv
+python3 scripts/parse_l4_replay.py          # 解析 host_run_2026-12-23/ 的 raw → l4_summary.csv / l4_cwnd_trajectory.csv / l4_qdisc_drops.csv
 python3 scripts/run_p3_iota.py all --budget-s 30    # 12 变体：tcp/quic × reno/cubic/bbr × nogap/gap0.25（可续跑）
 python3 scripts/run_p3_iota.py aggregate            # → results_iota/{iota_k3.csv,iota_l4_vs_k3.csv}
 # 重跑 L4（root 主机）：bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/experiment_matrix.sh
@@ -160,4 +160,4 @@ cd P3 && python3 -m leo_p3.webapp --port 8765    # 浏览器打开 http://127.0.
 - **zeta**（[docs/P3_zeta_阶段报告.md](docs/P3_zeta_阶段报告.md)）：完整 10,532 TLE 目录（新增 `P2/configs/s6_full_tle_flow.yaml`，20,550 条 ISL 候选边、1,403 个接触间隙），选 OD 13→17（12 跳、19.18 ms、epoch 6 路径最小残差 80 Gbps、`cap_scale=6.25e-4` → 50 Mbps），35 s 间隙 [370, 405] s。无间隙：TCP 0.0190、QUIC 0.0301、DTN/CBR 0.0500 Gbps（p50≈20.3 ms）；有间隙：TCP 0.0057、QUIC 0.0069 Gbps（送达率 1.0；21 次 RTO / 38 次 PTO，重传率 23% / 19%；QUIC 的 srtt 被延迟 ACK 拉到 35 s），DTN 0.0500、p50=p95=35.02 s、零丢包，CBR 送达率 0.254（丢 7,770）。resume 变体（间隙后再发 1 s）：TCP 新发 508 包（1,180→1,688，从 1 MSS 慢启动），QUIC 只新增 14 包（1,443→1,457，srtt 5.4 s 污染 + 拥塞避免爬升）；前缀数据集上两者接近（+51 / +57），说明 resume 排序依赖 RTT 与恢复时 srtt 状态。
 - **eta**（[docs/P3_eta_阶段报告.md](docs/P3_eta_阶段报告.md)）：完整 10,532 目录的接触间隙事件集成——326 个（OD，间隙）事件（194 个 OD，15/25/35 s 三种间隙），按间隙长度分层、OD 互不重复抽 18 个 × {tcp, quic, dtn} = 54 次运行，bootstrap 95% CI：DTN 18/18 送达 1.000、goodput 0.0500 Gbps [0.0500, 0.0500]、零重传/超时（时延 ≈ 间隙 + 50 ms）；QUIC 送达 1.000 [1.000, 1.000]、goodput 0.0040 [0.0030, 0.0051]、超时均值 27.2；TCP 送达 0.986 [0.970, 1.000]（16.7% 事件 <1）、goodput 0.0038 [0.0029, 0.0048]、超时均值 15.4。goodput 的 CI 在 TCP/QUIC 间完全重叠，二者差异体现在送达尾部/重传/超时上。
 - **theta**（[docs/P3_theta_阶段报告.md](docs/P3_theta_阶段报告.md)）：ISTN 风格指标进入传输汇总（`transfer_efficiency`、`rtt_ms_p50/p90/p95/p99`、`buffer_delay_pct`）——s1_maxdemand 1.5 s 运行中 TCP 效率 0.955 / p95 37.97 ms / 缓冲时延 1.08%，QUIC 效率 0.967 / p95 48.03 ms / 3.05%；L4 回放生成器 `l4_replay_gen.py` 把切片 + 间隙翻译为 `tc netem`+`ip netns` 测试台（`setup.sh`/`outage.sh`/`run.sh`/`cleanup.sh`，s1_maxdemand 7 跳 18.09 ms、hop6 57444 kbit/s / 1.964 ms / 83 包），已 `bash -n` 语法检查（本沙箱无 netns 权限，需在 root 机执行）。
-- **iota**（[docs/P3_iota_阶段报告.md](docs/P3_iota_阶段报告.md)）：L4 回放在 root 主机实测——cubic/bbr/reno × 有无 0.25 s 中断 × 3 次，sent 56.76/56.85/56.76 Mbps（无中断，0 重传）、33.82/39.65/36.69 Mbps（有中断；重传 162/396/470）。K3 同切片（`cc` = reno/cubic/bbr）：36.9/52.3/36.0 Mbps（无中断）、12.2/43.2/24.6 Mbps（有中断）。BBR 抽象与 Linux 最接近（L4/K3 = 1.09× 与 0.92×）；Reno/CUBIC 无中断时只有 Linux 的 ~65%（K3 无 HyStart，慢启动只能靠丢包退出）；K3 内 CUBIC 有中断时是 Reno 的 2 倍。P3 测试 36 项。
+- **iota**（[docs/P3_iota_阶段报告.md](docs/P3_iota_阶段报告.md)）：L4 回放在 root 主机实测——cubic/bbr/reno × 有无 0.25 s 中断 × 3 次，sent 56.76/56.85/56.76 Mbps（无中断，0 重传）、33.82/39.65/36.69 Mbps（有中断；重传 162/396/470）；`tc -s` 显示 Linux 无中断时 0 丢包、有中断只有 hop6 丢 57/61/46 包。K3 同切片（`cc` = reno/cubic/bbr，默认无 HyStart）：36.9/52.3/36.0 Mbps（无中断，queue_drops 191/302/221）、12.2/43.2/24.6 Mbps（有中断）。BBR 与 Linux 最接近（L4/K3 = 1.09× 与 0.92×）；Reno/CUBIC 无中断时只有 Linux 的 ~65%（K3 无 HyStart，慢启动只靠丢包退出）。加 `hystart=True` 后：cubic 53.8/38.0 Mbps（L4/K3 = 1.05×/0.89×，drops 67/216）、reno 43.9/23.8 Mbps（1.29×/1.54×）；默认仍为 `hystart=False` 以保持既有结果不变。P3 测试 37 项。

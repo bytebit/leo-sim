@@ -3,6 +3,7 @@
   "variant": "tcp_cubic_nogap",
   "protocol": "tcp",
   "cc": "cubic",
+  "hystart": false,
   "gap_s": 0.0,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -25,5 +26,5 @@
   "final_cwnd_packets": 163.05455672896,
   "timeouts": 0,
   "recoveries": 4,
-  "wall_time_s": 0.6926657459999888
+  "wall_time_s": 0.5944661819999055
 }

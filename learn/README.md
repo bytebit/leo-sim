@@ -96,7 +96,7 @@ python3 -m pip install -r P1/requirements.txt        # P2 用同一组依赖；P
 
 (cd P1 && python3 -m pytest -q)    # 12 passed
 (cd P2 && python3 -m pytest -q)    # 8 passed
-(cd P3 && python3 -m pytest -q)    # 32 passed
+(cd P3 && python3 -m pytest -q)    # 37 passed
 ```
 
 > 如果只想先“看见”效果：`cd P3 && python3 -m leo_p3.webapp --port 8765`，浏览器打开 `http://127.0.0.1:8765/`（需要先按 README 的 Quick start 生成 `results_beta/slices/`）。
@@ -113,4 +113,4 @@ python3 -m pip install -r P1/requirements.txt        # P2 用同一组依赖；P
 ---
 
 > 说明：本学习区以中文撰写，关键术语第一次出现时给出英文原名（便于读论文和代码）。
-> 内容与代码同步更新（2026-12，P3 测试 32 项）；如果你发现某处讲得不对或不够清楚，欢迎提 issue 或 PR。
+> 内容与代码同步更新（2026-12，P3 测试 37 项）；如果你发现某处讲得不对或不够清楚，欢迎提 issue 或 PR。

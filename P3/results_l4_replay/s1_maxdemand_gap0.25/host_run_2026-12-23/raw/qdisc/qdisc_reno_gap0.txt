@@ -1,0 +1,8 @@
+== cc=reno gap=0  (hop: dropped_delta, sent_delta)
+hop0 dropped=0 sent=9833
+hop1 dropped=0 sent=9835
+hop2 dropped=0 sent=9832
+hop3 dropped=0 sent=9832
+hop4 dropped=0 sent=9833
+hop5 dropped=0 sent=9834
+hop6 dropped=0 sent=9833

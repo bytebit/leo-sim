@@ -9,7 +9,7 @@
   "total_transmissions": 5593,
   "total_retransmissions": 463,
   "events_scheduled": 90151,
-  "wall_time_s": 0.5189789820000215,
+  "wall_time_s": 0.49980529699996623,
   "flows": [
     {
       "flow_id": 0,

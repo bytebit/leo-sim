@@ -6,7 +6,7 @@
 
 Real-TLE topology and contact intervals (P1) → flow-level routing (P2, *K2*) → packet-level slices with CBR / TCP-SACK / QUIC / MPQUIC / DTN abstractions (P3, *K3*), plus a local web console.
 
-> Research prototype — α–ι increments, December 2026. P1 12 tests · P2 8 tests · P3 36 tests (all green).
+> Research prototype — α–ι increments, December 2026. P1 12 tests · P2 8 tests · P3 37 tests (all green).
 
 ---
 
@@ -49,7 +49,7 @@ P3/        K3 packet-level slice engine + transport abstractions + experiments
            · ε/ζ (P1 contact-gap driven outages, prefix & full TLE)
            · η (full-catalogue gap ensemble, bootstrap 95% CI) · θ (ISTN metrics, L4 replay generator)
            · ι (L4 replay executed on a root host vs K3; CUBIC/BBR cc abstractions)
-                                                                    (leo_p3, 36 tests)
+                                                                    (leo_p3, 37 tests)
 learn/     beginner guide (Chinese): 9 chapters, 9 labs, ~140-term glossary
 P1/configs, P2/configs          scenario YAMLs (s0 smoke, s1 1.6k, s4 50k, s5 100k, s6 TLE …)
 P3/scripts                      resumable experiment drivers (alpha … iota)
@@ -73,7 +73,7 @@ python3 -m pip install -r P1/requirements.txt        # same set for P2
 
 (cd P1 && python3 -m pytest -q)                      # 12 passed
 (cd P2 && python3 -m pytest -q)                      # 8 passed
-(cd P3 && python3 -m pytest -q)                      # 36 passed
+(cd P3 && python3 -m pytest -q)                      # 37 passed
 ```
 
 ### Run the three layers
@@ -114,7 +114,7 @@ python3 -m leo_p3.webapp --port 8765   # console at http://127.0.0.1:8765/
 | **ζ** | Complete 10,532-sat catalogue contact gap + resume variants | 10 | ~10 s (+ 23 s build) |
 | **η** | Full-catalogue contact-gap ensemble: 18 gap-stratified events × TCP/QUIC/DTN + bootstrap 95% CI | 54 | ~3 min (chunked) |
 | **θ** | ISTN-style transport metrics (in every transport summary) + L4 replay generator (`tc/netem` + `ip netns` scripts) | — | — |
-| **ι** | L4 replay executed on a root host (iperf3 cubic/BBR/Reno × gap/no-gap × 3) vs K3; CUBIC/BBR abstractions | 18 L4 + 12 K3 | L4 ~1 min on host; K3 ~40 s |
+| **ι** | L4 replay executed on a root host (iperf3 cubic/BBR/Reno × gap/no-gap × 3 + `tc -s` drops) vs K3; CUBIC/BBR + optional HyStart | 18 L4 + 20 K3 | L4 ~1 min on host; K3 ~90 s |
 
 A few numbers that illustrate the mechanism-level results:
 
@@ -122,6 +122,7 @@ A few numbers that illustrate the mechanism-level results:
 - **Transport under a shared bottleneck (β).** In 1.5–3 s transfers, paced TCP/QUIC goodput is 30–61 % of the bottleneck: slow-start overshoot → halve → additive increase cannot climb back within the flow; pacing × buffer depth flips the ranking between slices; MPQUIC aggregation reaches 0.068 Gbps on `s1_maxdemand` (vs 0.035 single-path).
 - **Contact gaps dominate (γ–ζ).** With a 25–35 s contact gap (P1 TLE contact table), TCP/QUIC send only what fits before the gap and recover slowly (RTO clears the scoreboard; QUIC's PTO does not shrink cwnd, but delayed-ACK RTT samples inflate srtt); DTN with enough custody storage delivers 100 % with zero loss at the price of a uniform latency shift; CBR loses 74 %. The full catalogue reverses the prefix-only view once more (see the PB paper).
 - **Gap ensemble with confidence intervals (η).** Across 18 OD-distinct contact-gap events (6 each at 15/25/35 s): DTN delivers 100 % (goodput = 50 Mbps bottleneck, zero loss); QUIC delivers 100 % at 42 % retransmissions / 27 timeouts on average; TCP leaves 16.7 % of events with delivery < 1 (post-gap recovery unfinished) with 34 % retransmissions. TCP/QUIC goodput CIs overlap completely (0.0029–0.0051 Gbps) — the difference is in delivery tail, retransmissions and timeouts.
+- **HyStart closes the gap (ι).** With `hystart=True` (delay-increase slow-start exit, off by default) K3-CUBIC gives 53.8 Mbps (no gap) and 38.0 Mbps (0.25 s gap) vs Linux 56.8 / 33.8 (L4/K3 = 1.05× / 0.89×) and `queue_drops` fall from 221 to 67; K3-Reno gives 43.9 / 23.8 Mbps (1.29× / 1.54×). `tc -s qdisc`: Linux drops are 0 without a gap and only at the outage hop (57/61/46 packets) with the gap, i.e. K3's no-gap losses were slow-start overshoot, not the outage.
 - **L4 replay vs K3, with CUBIC/BBR abstractions (θ–ι).** The generated 7-hop replay (57.4 Mbps bottleneck, 36 ms RTT, 0.25 s outage at 0.5 s) was executed on a root host (AlmaLinux 8, kernel 4.18, iperf3 3.5, `ss` cwnd traces). Linux TCP sent 56.8 Mbps (cubic), 56.8 (reno), 56.9 (bbr) with 0 retransmits and no gap; with the gap 33.8 / 36.7 / 39.7 Mbps. K3 with the new `cc` option gives 36.0 / 36.9 / 52.3 Mbps (no gap) and 24.6 / 12.2 / 43.2 Mbps (gap): BBR matches Linux within 1.09× / 0.92×, while Reno/CUBIC are ~65 % of Linux because K3's slow start exits only on loss (no HyStart); K3-CUBIC is 2× K3-Reno after the gap. `TransportFlowSpec.cc = reno | cubic | bbr` (CUBIC: RFC 8312 β=0.7 / W_cubic / fast convergence; BBR: STARTUP→DRAIN→PROBE_BW→PROBE_RTT, bandwidth + RTprop estimates, pacing = gain × btl_bw, paced retransmissions).
 - **RTO/PTO details matter.** TCP-SACK recovery follows RFC 6675-style scoreboard reset + in-order slow start; QUIC's PTO cap (`pto_max_interval_s`) trades probe frequency against overhead — both are covered by tests.
 

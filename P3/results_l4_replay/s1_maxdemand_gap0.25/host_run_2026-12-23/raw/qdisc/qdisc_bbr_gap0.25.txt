@@ -1,0 +1,8 @@
+== cc=bbr gap=0.25  (hop: dropped_delta, sent_delta)
+hop0 dropped=0 sent=6481
+hop1 dropped=0 sent=6482
+hop2 dropped=0 sent=6481
+hop3 dropped=0 sent=6482
+hop4 dropped=0 sent=6481
+hop5 dropped=0 sent=6482
+hop6 dropped=61 sent=6189

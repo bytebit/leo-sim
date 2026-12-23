@@ -3,6 +3,7 @@
   "variant": "quic_bbr_gap0.25",
   "protocol": "quic",
   "cc": "bbr",
+  "hystart": false,
   "gap_s": 0.25,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -25,5 +26,5 @@
   "final_cwnd_packets": 442.03095230901914,
   "timeouts": 2,
   "recoveries": 4,
-  "wall_time_s": 6.434966958000018
+  "wall_time_s": 6.260411111000167
 }

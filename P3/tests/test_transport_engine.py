@@ -371,3 +371,31 @@ def test_bbr_beats_reno_after_outage_without_cwnd_collapse():
     assert bbr["retransmissions"] < reno["retransmissions"]
     assert bbr["latency_ms_p95"] < reno["latency_ms_p95"]
     assert bbr["paths"][0]["final_cwnd_packets"] > reno["paths"][0]["final_cwnd_packets"]
+
+
+def test_hystart_exits_slow_start_on_delay_increase():
+    from collections import deque
+    from types import SimpleNamespace
+    import leo_p3.transport_engine as te
+
+    mss = 1200
+    p = SimpleNamespace(cwnd=100 * mss, ssthresh=float("inf"), srtt=0.04, hs_done=False,
+                        hs_base_rtt=None, hs_rtt_window=deque(), cc="cubic",
+                        cubic_wmax=0.0, cubic_k=0.0, cubic_epoch=0.0)
+    for k in range(10):                                   # steady 40 ms RTT: no exit
+        te._hystart_rtt_sample(p, 0.040, k * 0.01, mss)
+    assert p.hs_done is False and p.cwnd == 100 * mss
+    for k in range(20):                                   # RTT 45 ms: window minimum > 40 ms + 1.5 ms
+        te._hystart_rtt_sample(p, 0.045, 0.2 + k * 0.005, mss)
+    assert p.hs_done is True
+    assert p.ssthresh == 100 * mss and p.cwnd == 100 * mss    # congestion avoidance at the current cwnd
+    assert p.cubic_wmax == 100 * mss and p.cubic_k == 0.0 and p.cubic_epoch > 0.0
+    # below 16 MSS the delay signal is ignored (HyStart disabled in the first rounds)
+    p2 = SimpleNamespace(cwnd=10 * mss, ssthresh=float("inf"), srtt=0.04, hs_done=False,
+                         hs_base_rtt=None, hs_rtt_window=deque(), cc="reno",
+                         cubic_wmax=0.0, cubic_k=0.0, cubic_epoch=0.0)
+    for k in range(10):
+        te._hystart_rtt_sample(p2, 0.040, k * 0.01, mss)
+    for k in range(20):
+        te._hystart_rtt_sample(p2, 0.050, 0.2 + k * 0.005, mss)
+    assert p2.hs_done is False and p2.ssthresh == float("inf")

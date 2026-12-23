@@ -1,0 +1,5 @@
+cc,gap_s,l4_sent_mbps,l4_recv_mbps,l4_retransmits_mean,l4_retrans_ratio,l4_int1_mbps,l4_int2_mbps,k3_goodput_gbps,k3_goodput_mbps,k3_delivery_ratio,k3_retransmission_ratio,k3_queue_drops,k3_timeouts,k3_recoveries,k3_latency_ms_p95,k3_rtt_ms_p95,k3_buffer_delay_pct,k3_avg_cwnd_packets,k3_max_cwnd_packets,k3_final_cwnd_packets,k3_transfer_efficiency,l4_over_k3_goodput,k3_hystart
+cubic,0.0,56.76,49.91,0.0,0.0,56.2,57.3,0.0538,53.84,1.0,0.0059,67,0,1,27.9,45.8,13.7,247.6,312.0,278.7,0.9941,1.054,True
+cubic,0.25,33.82,29.31,162.0,0.027,21.8,45.9,0.038,38.01,1.0,0.0362,216,2,1,30.2,38.4,1.5,189.0,312.0,194.7,0.9638,0.89,True
+reno,0.0,56.76,50.53,0.0,0.0,56.2,57.3,0.0439,43.85,1.0,0.0073,67,0,1,22.5,37.1,0.7,181.4,312.6,203.1,0.9927,1.294,True
+reno,0.25,36.69,31.53,470.0,0.0691,21.8,51.6,0.0238,23.79,1.0,0.044,147,1,1,33.1,38.6,1.2,127.4,312.6,114.5,0.956,1.542,True

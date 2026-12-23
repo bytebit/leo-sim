@@ -3,6 +3,7 @@
   "variant": "quic_reno_gap0.25",
   "protocol": "quic",
   "cc": "reno",
+  "hystart": false,
   "gap_s": 0.25,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -25,5 +26,5 @@
   "final_cwnd_packets": 96.30120002016442,
   "timeouts": 2,
   "recoveries": 3,
-  "wall_time_s": 1.3190613259999964
+  "wall_time_s": 0.8318964170000527
 }

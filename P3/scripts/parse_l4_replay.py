@@ -113,6 +113,24 @@ def _parse_traj(raw: Path):
     return rows
 
 
+def _parse_qdisc(raw: Path):
+    """Per-hop netem drop counters collected with `tc -s qdisc` around each iperf3 run."""
+    rows = []
+    qdir = raw / "qdisc"
+    if not qdir.exists():
+        return rows
+    for f in sorted(qdir.glob("qdisc_*.txt")):
+        m = re.match(r"qdisc_(?P<cc>[a-z]+)_gap(?P<gap>[\d.]+)\.txt", f.name)
+        if not m:
+            continue
+        for line in f.read_text().splitlines():
+            mm = re.match(r"hop(\d+) dropped=(\d+) sent=(\d+)", line.strip())
+            if mm:
+                rows.append({"cc": m.group("cc"), "gap_s": float(m.group("gap")), "hop": int(mm.group(1)),
+                             "dropped": int(mm.group(2)), "sent": int(mm.group(3))})
+    return rows
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="parse_l4_replay.py")
     ap.add_argument("--dir", default=str(DEFAULT_DIR))
@@ -122,6 +140,13 @@ def main(argv=None) -> int:
     reps = _parse_reps(raw)
     summary = _summarise(reps)
     traj = _parse_traj(raw)
+    qdisc = _parse_qdisc(raw)
+    if qdisc:
+        tot = {}
+        for q in qdisc:
+            tot[(q["cc"], q["gap_s"])] = tot.get((q["cc"], q["gap_s"]), 0) + q["dropped"]
+        for r in summary:
+            r["qdisc_total_drops"] = tot.get((r["cc"], r["gap_s"]), 0)
 
     def write_csv(path, rows):
         if not rows:
@@ -133,14 +158,16 @@ def main(argv=None) -> int:
     write_csv(d / "l4_reps.csv", reps)
     write_csv(d / "l4_summary.csv", summary)
     write_csv(d / "l4_cwnd_trajectory.csv", traj)
+    write_csv(d / "l4_qdisc_drops.csv", qdisc)
     (d / "l4_summary.json").write_text(json.dumps({"bottleneck_mbps": BOTTLENECK_KBIT / 1000.0,
                                                     "reps": reps, "summary": summary}, indent=2), encoding="utf-8")
-    print(f"reps={len(reps)} summary={len(summary)} traj_samples={len(traj)} -> {d}")
-    hdr = f"{'cc':<6}{'gap':>5}{'sent Mbps':>10}{'recv Mbps':>10}{'retr':>8}{'int1':>8}{'int2':>8}"
+    print(f"reps={len(reps)} summary={len(summary)} traj_samples={len(traj)} qdisc_rows={len(qdisc)} -> {d}")
+    hdr = f"{'cc':<6}{'gap':>5}{'sent Mbps':>10}{'recv Mbps':>10}{'retr':>8}{'int1':>8}{'int2':>8}{'drops':>7}"
     print(hdr)
     for r in summary:
         print(f"{r['cc']:<6}{r['gap_s']:5.2f}{r['sent_mbps_mean']:10.2f}{r['recv_mbps_mean']:10.2f}"
-              f"{r['retransmits_mean']:8.1f}{r['int1_mbps_mean']:8.1f}{r['int2_mbps_mean']:8.1f}")
+              f"{r['retransmits_mean']:8.1f}{r['int1_mbps_mean']:8.1f}{r['int2_mbps_mean']:8.1f}"
+              f"{r.get('qdisc_total_drops', -1):7d}")
     return 0
 
 

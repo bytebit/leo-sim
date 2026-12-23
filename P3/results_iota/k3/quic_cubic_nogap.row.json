@@ -3,6 +3,7 @@
   "variant": "quic_cubic_nogap",
   "protocol": "quic",
   "cc": "cubic",
+  "hystart": false,
   "gap_s": 0.0,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -25,5 +26,5 @@
   "final_cwnd_packets": 282.9227069107631,
   "timeouts": 0,
   "recoveries": 2,
-  "wall_time_s": 7.172541339000077
+  "wall_time_s": 5.61141829799999
 }

@@ -65,6 +65,7 @@ class TransportFlowSpec:
     pacing_burst_packets: int = 10   # token bucket burst size
     pto_max_interval_s: float | None = None   # optional cap on the exponentially backed-off PTO
     cc: str = "reno"                 # congestion control: reno | cubic | bbr (tcp/quic/mpquic)
+    hystart: bool = False            # delay-based slow-start exit (Reno/CUBIC); off by default
     meta: dict = field(default_factory=dict)
 
 
@@ -176,9 +177,13 @@ BBR_RT_PROP_WINDOW_S = 10.0   # RTprop is the min RTT over the last 10 s
 BBR_PROBE_RTT_S = 0.2
 
 
-def _cubic_congestion_event(path, now: float, mss: int) -> None:
-    """CUBIC congestion event (RFC 8312): W_max update (fast convergence), K, epoch, beta decrease."""
-    cwnd = path.cwnd
+def _cubic_congestion_event(path, now: float, mss: int, cwnd_ref: float | None = None) -> None:
+    """CUBIC congestion event (RFC 8312): W_max update (fast convergence), K, epoch, beta decrease.
+
+    `cwnd_ref` overrides the cwnd used for the W_max/ssthresh computation (an RTO must use the
+    flight size, since a previous timeout may already have shrunk cwnd to 1 MSS).
+    """
+    cwnd = path.cwnd if cwnd_ref is None else float(cwnd_ref)
     if cwnd < path.cubic_wmax:
         path.cubic_wmax = cwnd * (1.0 + CUBIC_BETA) / 2.0
     else:
@@ -316,6 +321,45 @@ def _bbr_pacing_rate(path) -> float:
     return path.bbr_pacing_gain * path.cwnd / max(path.srtt, 1e-3)
 
 
+HYSTART_MIN_CWND_PACKETS = 16     # HyStart only after cwnd has grown past this
+HYSTART_DELAY_MIN_S = 0.0015      # absolute RTT-increase threshold (1.5 ms)
+HYSTART_DELAY_FRAC = 0.03125      # relative threshold: 1/32 of the base RTT
+HYSTART_WINDOW_FRAC = 0.25        # delay-increase window: 1/4 of SRTT
+
+
+def _hystart_rtt_sample(path, rtt_s: float, now: float, mss: int) -> None:
+    """HyStart-style delay-based slow-start exit (Reno/CUBIC).
+
+    A sliding window of the last SRTT seconds tracks the minimum RTT sample (Linux uses the
+    per-round minimum `curr_rtt`; a sliding window reacts without the round-boundary lag that
+    would let a fast slow start overshoot the buffer first).  If the window minimum rises above
+    the base RTT by more than max(1.5 ms, base/32) while cwnd >= 16 MSS and we are still in slow
+    start, exit slow start as a loss would but without any loss: ssthresh = cwnd/2,
+    cwnd = ssthresh.  For CUBIC the W_max/K epoch is initialised so the cubic curve climbs back
+    to W_max.
+    """
+    if path.hs_done:
+        return
+    if path.hs_base_rtt is None or rtt_s < path.hs_base_rtt:
+        path.hs_base_rtt = rtt_s
+    win = path.hs_rtt_window
+    win.append((now, rtt_s))
+    horizon = now - max(path.srtt * HYSTART_WINDOW_FRAC, 1e-3)
+    while win and win[0][0] < horizon:
+        win.popleft()
+    if path.cwnd < path.ssthresh and path.cwnd >= HYSTART_MIN_CWND_PACKETS * mss:
+        rmin = min(r for _, r in win)
+        thresh = max(HYSTART_DELAY_MIN_S, HYSTART_DELAY_FRAC * path.hs_base_rtt)
+        if rmin > path.hs_base_rtt + thresh:
+            cwnd_before = path.cwnd
+            path.ssthresh = cwnd_before          # enter congestion avoidance at the current cwnd
+            if path.cc == "cubic":
+                path.cubic_wmax = cwnd_before
+                path.cubic_k = 0.0
+                path.cubic_epoch = now
+            path.hs_done = True
+
+
 class _PathCtl:
     __slots__ = ("path_id", "edges", "prop_s", "rev_s", "cwnd", "ssthresh", "in_flight", "in_flight_bytes",
                  "srtt", "rttvar", "rtt_min", "latest_rtt", "has_sample", "rto", "dupacks", "in_recovery",
@@ -327,7 +371,8 @@ class _PathCtl:
                  "bbr_mode", "bbr_btl_bw", "bbr_bw_round_max", "bbr_bw_window", "bbr_round_time",
                  "bbr_full_bw", "bbr_full_bw_cnt", "bbr_cycle_idx", "bbr_cycle_time", "bbr_probe_rtt_end",
                  "bbr_pacing_gain", "bbr_cwnd_gain", "bbr_rtprop", "bbr_rtt_window", "bbr_rtprop_time",
-                 "bbr_recovery_until", "retx_pending", "ready_at")
+                 "bbr_recovery_until", "retx_pending", "ready_at",
+                 "hs_done", "hs_base_rtt", "hs_rtt_window")
 
     def __init__(self, path_id: int, edges: list[int], prop_s: float, rev_s: float, mss: int, spec: TransportFlowSpec):
         self.path_id = path_id
@@ -395,6 +440,9 @@ class _PathCtl:
         self.bbr_recovery_until = 0.0   # packet-conservation window after a loss event
         self.retx_pending: deque = deque()   # BBR: lost data seqs queued for paced retransmission
         self.ready_at: float | None = None   # earliest pending SEND_READY pushed by pacing (dedupe)
+        self.hs_done = False            # HyStart: slow start already exited on delay increase
+        self.hs_base_rtt: float | None = None
+        self.hs_rtt_window: deque = deque()   # (time, rtt) samples of the last SRTT
 
 
 class _FlowState:
@@ -911,6 +959,8 @@ class TransportSliceSimulator:
                     path.rto = min(max(path.srtt + max(0.001, 4.0 * path.rttvar), spec.rto_min_s), spec.rto_max_s)
                     if path.cc == "bbr":
                         _bbr_rtt_sample(path, rtt, now)
+                    elif spec.hystart:
+                        _hystart_rtt_sample(path, rtt, now, mss)
                 path.last_cum = cum
                 if path.rto_recover_to >= 0:
                     if cum >= path.rto_recover_to:
@@ -1038,6 +1088,8 @@ class TransportSliceSimulator:
                 path.rto = min(max(path.srtt + max(0.001, 4 * path.rttvar), spec.rto_min_s), spec.rto_max_s)
                 if path.cc == "bbr":
                     _bbr_rtt_sample(path, rtt, now)
+                elif spec.hystart:
+                    _hystart_rtt_sample(path, rtt, now, mss)
             if largest > path.largest_acked:
                 path.largest_acked = largest
             if path.cc == "bbr":
@@ -1111,7 +1163,10 @@ class TransportSliceSimulator:
                 mss = fs.packet_bytes
                 flight = path.in_flight_bytes
                 if path.cc == "cubic":
-                    _cubic_congestion_event(path, now, mss)   # beta decrease + W_max update
+                    # only the first timeout of a flight is a congestion event; a repeated timeout
+                    # while cwnd is already 1 MSS keeps ssthresh (no double reduction, no W_max reset)
+                    if path.cwnd > 1.5 * mss:
+                        _cubic_congestion_event(path, now, mss, cwnd_ref=max(path.cwnd, flight))
                 else:
                     path.ssthresh = max(flight * 0.5, 2.0 * mss)
                 path.cwnd = 1.0 * mss  # RFC 5681: restart with 1 MSS after an RTO

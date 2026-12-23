@@ -3,6 +3,7 @@
   "variant": "tcp_bbr_gap0.25",
   "protocol": "tcp",
   "cc": "bbr",
+  "hystart": false,
   "gap_s": 0.25,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -25,5 +26,5 @@
   "final_cwnd_packets": 443.35938203443703,
   "timeouts": 1,
   "recoveries": 4,
-  "wall_time_s": 1.2696150680000073
+  "wall_time_s": 1.0715331380001771
 }

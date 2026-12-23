@@ -3,6 +3,7 @@
   "variant": "quic_reno_nogap",
   "protocol": "quic",
   "cc": "reno",
+  "hystart": false,
   "gap_s": 0.0,
   "gap_start_s": 0.5,
   "bottleneck_gbps": 0.05744430161023722,
@@ -25,5 +26,5 @@
   "final_cwnd_packets": 169.91283470329034,
   "timeouts": 0,
   "recoveries": 2,
-  "wall_time_s": 3.934767695000005
+  "wall_time_s": 2.555035430000089
 }

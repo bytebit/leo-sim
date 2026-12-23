@@ -1,0 +1,8 @@
+== cc=cubic gap=0.25  (hop: dropped_delta, sent_delta)
+hop0 dropped=0 sent=5872
+hop1 dropped=0 sent=5871
+hop2 dropped=0 sent=5874
+hop3 dropped=0 sent=5871
+hop4 dropped=0 sent=5872
+hop5 dropped=0 sent=5871
+hop6 dropped=57 sent=5716

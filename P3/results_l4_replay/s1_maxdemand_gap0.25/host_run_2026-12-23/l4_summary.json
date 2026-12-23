@@ -288,7 +288,8 @@
       "retrans_ratio_sd": 0.0,
       "int1_mbps_mean": 56.36,
       "int2_mbps_mean": 57.34,
-      "sent_frac_of_bottleneck": 0.9897
+      "sent_frac_of_bottleneck": 0.9897,
+      "qdisc_total_drops": 0
     },
     {
       "cc": "bbr",
@@ -305,7 +306,8 @@
       "retrans_ratio_sd": 0.0125,
       "int1_mbps_mean": 25.7867,
       "int2_mbps_mean": 53.5167,
-      "sent_frac_of_bottleneck": 0.6902
+      "sent_frac_of_bottleneck": 0.6902,
+      "qdisc_total_drops": 61
     },
     {
       "cc": "cubic",
@@ -322,7 +324,8 @@
       "retrans_ratio_sd": 0.0,
       "int1_mbps_mean": 56.18,
       "int2_mbps_mean": 57.34,
-      "sent_frac_of_bottleneck": 0.9881
+      "sent_frac_of_bottleneck": 0.9881,
+      "qdisc_total_drops": 0
     },
     {
       "cc": "cubic",
@@ -339,7 +342,8 @@
       "retrans_ratio_sd": 0.0,
       "int1_mbps_mean": 21.78,
       "int2_mbps_mean": 45.87,
-      "sent_frac_of_bottleneck": 0.5888
+      "sent_frac_of_bottleneck": 0.5888,
+      "qdisc_total_drops": 57
     },
     {
       "cc": "reno",
@@ -356,7 +360,8 @@
       "retrans_ratio_sd": 0.0,
       "int1_mbps_mean": 56.18,
       "int2_mbps_mean": 57.34,
-      "sent_frac_of_bottleneck": 0.9881
+      "sent_frac_of_bottleneck": 0.9881,
+      "qdisc_total_drops": 0
     },
     {
       "cc": "reno",
@@ -373,7 +378,8 @@
       "retrans_ratio_sd": 0.0014,
       "int1_mbps_mean": 21.77,
       "int2_mbps_mean": 51.6167,
-      "sent_frac_of_bottleneck": 0.6387
+      "sent_frac_of_bottleneck": 0.6387,
+      "qdisc_total_drops": 46
     }
   ]
 }
