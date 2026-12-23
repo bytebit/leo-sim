@@ -1,0 +1,5 @@
+cc,gap_s,n_reps,mbps_2s_mean,mbps_2s_sd,mbps_2s_ci95,mbps_2s_n,mbps_4s_mean,mbps_4s_sd,mbps_4s_ci95,mbps_4s_n,bytes_2s_mb_mean,bytes_2s_mb_sd,bytes_2s_mb_ci95,bytes_2s_mb_n,completion_s_mean,completion_s_sd,completion_s_ci95,completion_s_n,mean_mbps_to_completion_mean,mean_mbps_to_completion_sd,mean_mbps_to_completion_ci95,mean_mbps_to_completion_n
+cubic,0.0,7,48.684,0.431,0.399,7,50.181,0.097,0.09,7,12.171,0.108,0.1,7,3.902,0.018,0.018,6,51.597,0.23,0.242,6
+cubic,0.25,7,14.493,0.741,0.685,7,21.869,2.584,2.389,7,3.624,0.185,0.171,7,0.0,0.0,0.0,0,0.0,0.0,0.0,0
+reno,0.0,7,41.367,0.657,0.608,7,47.294,0.566,0.524,7,10.342,0.164,0.152,7,4.209,0.04,0.041,6,47.83,0.453,0.476,6
+reno,0.25,7,17.16,0.088,0.082,7,23.619,0.125,0.116,7,4.29,0.022,0.021,7,0.0,0.0,0.0,0,0.0,0.0,0.0,0

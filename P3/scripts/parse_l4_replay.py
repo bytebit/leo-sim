@@ -61,6 +61,21 @@ def _mean_sd(xs):
     return m, sd
 
 
+_T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306,
+         9: 2.262, 10: 2.228, 11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145, 15: 2.131,
+         16: 2.120, 17: 2.110, 18: 2.101, 19: 2.093, 20: 2.086, 21: 2.080, 22: 2.074,
+         23: 2.069, 24: 2.064, 25: 2.060, 26: 2.056, 27: 2.052, 28: 2.048, 29: 2.045, 30: 2.042}
+
+
+def _ci95(xs):
+    """Half-width of the 95% t-confidence interval for the mean (0 if fewer than 2 samples)."""
+    n = len(xs)
+    if n < 2:
+        return 0.0
+    m, sd = _mean_sd(xs)
+    return _T975.get(n - 1, 1.96) * sd / (n ** 0.5)
+
+
 def _summarise(reps):
     out = []
     keys = sorted({(r["cc"], r["gap_s"]) for r in reps})
@@ -72,6 +87,7 @@ def _summarise(reps):
             row[f"{col}_mean"] = round(m, 4)
             if col not in ("int1_mbps", "int2_mbps"):
                 row[f"{col}_sd"] = round(sd, 4)
+                row[f"{col}_ci95"] = round(_ci95([float(r[col]) for r in sel]), 4)
         row["sent_frac_of_bottleneck"] = round(row["sent_mbps_mean"] / row["bottleneck_mbps"], 4)
         out.append(row)
     return out
@@ -176,6 +192,58 @@ def _parse_quic(raw: Path):
     return rows
 
 
+def _parse_quic_reps(raw: Path):
+    """aioquic repeats: per-run rows (rep 1 = original un-suffixed files, rep >= 2 = *_rN.json)."""
+    rows = []
+    qdir = raw / "raw_quic"
+    if not qdir.exists():
+        return rows
+    for f in sorted(qdir.glob("server_*.json")):
+        m = re.match(r"server_(?P<cc>[a-z]+)_gap(?P<gap>[\d.]+)(?:_r(?P<rep>\d+))?\.json", f.name)
+        if not m:
+            continue
+        samples = json.loads(f.read_text()).get("samples", [])
+        if not samples:
+            continue
+
+        def at(t):
+            best = 0
+            for tt, bb in samples:
+                if tt <= t:
+                    best = bb
+            return best
+
+        completion = None
+        for tt, bb in samples:
+            if bb >= 0.995 * QUIC_PAYLOAD_BYTES:
+                completion = tt
+                break
+        rows.append({"cc": m.group("cc"), "gap_s": float(m.group("gap")), "rep": int(m.group("rep") or 1),
+                     "mbps_2s": round(at(2.0) * 8 / 2.0 / 1e6, 2),
+                     "mbps_4s": round(at(4.0) * 8 / 4.0 / 1e6, 2),
+                     "bytes_2s_mb": round(at(2.0) / 1e6, 3),
+                     "completion_s": round(completion, 3) if completion is not None else None,
+                     "mean_mbps_to_completion": (round(QUIC_PAYLOAD_BYTES * 8 / completion / 1e6, 2)
+                                                 if completion else None)})
+    return rows
+
+
+def _summarise_quic_reps(rows):
+    out = []
+    for cc, gap in sorted({(r["cc"], r["gap_s"]) for r in rows}):
+        sel = [r for r in rows if r["cc"] == cc and r["gap_s"] == gap]
+        row = {"cc": cc, "gap_s": gap, "n_reps": len(sel)}
+        for col in ("mbps_2s", "mbps_4s", "bytes_2s_mb", "completion_s", "mean_mbps_to_completion"):
+            xs = [float(r[col]) for r in sel if r[col] is not None]
+            m, sd = _mean_sd(xs)
+            row[f"{col}_mean"] = round(m, 3)
+            row[f"{col}_sd"] = round(sd, 3)
+            row[f"{col}_ci95"] = round(_ci95(xs), 3)
+            row[f"{col}_n"] = len(xs)
+        out.append(row)
+    return out
+
+
 def _parse_qdisc_timeline(raw: Path):
     """First/last drop times per (cc, gap, hop) from the sampled `tc -s qdisc` timelines."""
     rows = []
@@ -269,6 +337,8 @@ def main(argv=None) -> int:
     summary = _summarise(reps)
     traj = _parse_traj(raw)
     quic = _parse_quic(d)
+    quic_reps = _parse_quic_reps(d)
+    quic_rep_summary = _summarise_quic_reps(quic_reps)
     quiche = _parse_quiche(d)
     quiche_post = _parse_quiche_post(d)
     timeline = _parse_qdisc_timeline(raw)
@@ -292,13 +362,15 @@ def main(argv=None) -> int:
     write_csv(d / "l4_cwnd_trajectory.csv", traj)
     write_csv(d / "l4_qdisc_drops.csv", qdisc)
     write_csv(d / "l4_quic_summary.csv", quic)
+    write_csv(d / "l4_quic_reps.csv", quic_reps)
+    write_csv(d / "l4_quic_repeats_summary.csv", quic_rep_summary)
     write_csv(d / "l4_quiche_summary.csv", quiche)
     write_csv(d / "l4_quiche_post_summary.csv", quiche_post)
     write_csv(d / "l4_qdisc_timeline.csv", timeline)
     (d / "l4_summary.json").write_text(json.dumps({"bottleneck_mbps": BOTTLENECK_KBIT / 1000.0,
                                                     "reps": reps, "summary": summary}, indent=2), encoding="utf-8")
     print(f"reps={len(reps)} summary={len(summary)} traj_samples={len(traj)} qdisc_rows={len(qdisc)} "
-          f"quic_rows={len(quic)} quiche_rows={len(quiche)} -> {d}")
+          f"quic_rows={len(quic)} quic_rep_rows={len(quic_reps)} quiche_rows={len(quiche)} -> {d}")
     hdr = f"{'cc':<6}{'gap':>5}{'sent Mbps':>10}{'recv Mbps':>10}{'retr':>8}{'int1':>8}{'int2':>8}{'drops':>7}"
     print(hdr)
     for r in summary:

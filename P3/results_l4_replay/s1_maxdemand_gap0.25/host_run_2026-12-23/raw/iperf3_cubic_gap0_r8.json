@@ -1,0 +1,136 @@
+{
+	"start":	{
+		"connected":	[{
+				"socket":	5,
+				"local_host":	"10.0.0.1",
+				"local_port":	59790,
+				"remote_host":	"10.0.6.2",
+				"remote_port":	5201
+			}],
+		"version":	"iperf 3.5",
+		"system_info":	"Linux ecm-4c94 4.18.0-553.107.1.el8_10.x86_64 #1 SMP Mon Feb 23 10:50:53 EST 2026 x86_64",
+		"timestamp":	{
+			"time":	"Wed, 23 Dec 2026 11:32:26 GMT",
+			"timesecs":	1798025546
+		},
+		"connecting_to":	{
+			"host":	"10.0.6.2",
+			"port":	5201
+		},
+		"cookie":	"rgupgc2qxlnu4mw6aj5plb3w4tqtlqfojuza",
+		"tcp_mss_default":	1448,
+		"sock_bufsize":	1048576,
+		"sndbuf_actual":	2097152,
+		"rcvbuf_actual":	2097152,
+		"test_start":	{
+			"protocol":	"TCP",
+			"num_streams":	1,
+			"blksize":	131072,
+			"omit":	0,
+			"duration":	2,
+			"bytes":	0,
+			"blocks":	0,
+			"reverse":	0,
+			"tos":	0
+		}
+	},
+	"intervals":	[{
+			"streams":	[{
+					"socket":	5,
+					"start":	0,
+					"end":	1.0000889301300049,
+					"seconds":	1.0000889301300049,
+					"bytes":	7022800,
+					"bits_per_second":	56177404.136146836,
+					"retransmits":	0,
+					"snd_cwnd":	479288,
+					"rtt":	65749,
+					"rttvar":	640,
+					"pmtu":	1500,
+					"omitted":	false
+				}],
+			"sum":	{
+				"start":	0,
+				"end":	1.0000889301300049,
+				"seconds":	1.0000889301300049,
+				"bytes":	7022800,
+				"bits_per_second":	56177404.136146836,
+				"retransmits":	0,
+				"omitted":	false
+			}
+		}, {
+			"streams":	[{
+					"socket":	5,
+					"start":	1.0000889301300049,
+					"end":	2.00008487701416,
+					"seconds":	0.99999594688415527,
+					"bytes":	7167600,
+					"bits_per_second":	57341032.409847014,
+					"retransmits":	0,
+					"snd_cwnd":	822464,
+					"rtt":	113463,
+					"rttvar":	557,
+					"pmtu":	1500,
+					"omitted":	false
+				}],
+			"sum":	{
+				"start":	1.0000889301300049,
+				"end":	2.00008487701416,
+				"seconds":	0.99999594688415527,
+				"bytes":	7167600,
+				"bits_per_second":	57341032.409847014,
+				"retransmits":	0,
+				"omitted":	false
+			}
+		}],
+	"end":	{
+		"streams":	[{
+				"sender":	{
+					"socket":	5,
+					"start":	0,
+					"end":	2.00008487701416,
+					"seconds":	2.00008487701416,
+					"bytes":	14190400,
+					"bits_per_second":	56759191.22466135,
+					"retransmits":	0,
+					"max_snd_cwnd":	822464,
+					"max_rtt":	113463,
+					"min_rtt":	65749,
+					"mean_rtt":	89606
+				},
+				"receiver":	{
+					"socket":	5,
+					"start":	0,
+					"end":	2.1373040676116943,
+					"seconds":	2.00008487701416,
+					"bytes":	13369344,
+					"bits_per_second":	50041897.931498043
+				}
+			}],
+		"sum_sent":	{
+			"start":	0,
+			"end":	2.00008487701416,
+			"seconds":	2.00008487701416,
+			"bytes":	14190400,
+			"bits_per_second":	56759191.22466135,
+			"retransmits":	0
+		},
+		"sum_received":	{
+			"start":	0,
+			"end":	2.1373040676116943,
+			"seconds":	2.1373040676116943,
+			"bytes":	13369344,
+			"bits_per_second":	50041897.931498043
+		},
+		"cpu_utilization_percent":	{
+			"host_total":	1.8459793148638093,
+			"host_user":	0.16284750494358496,
+			"host_system":	1.6831318099202246,
+			"remote_total":	0.28189488843132415,
+			"remote_user":	0.068829146226937865,
+			"remote_system":	0.21306574220438629
+		},
+		"sender_tcp_congestion":	"cubic",
+		"receiver_tcp_congestion":	"cubic"
+	}
+}

@@ -135,6 +135,7 @@ Files written inside the container disappear with `--rm`; mount a host directory
 | **θ** | ISTN-style transport metrics (in every transport summary) + L4 replay generator (`tc/netem` + `ip netns` scripts) | — | — |
 | **ι** | L4 replay executed on a root host (iperf3 cubic/BBR/Reno × gap/no-gap × 3 + `tc -s` drops) vs K3; CUBIC/BBR + optional HyStart | 18 L4 + 20 K3 | L4 ~1 min on host; K3 ~90 s |
 | **κ** | Measurement calibration (`scripts/calibration_check.py`); ECMP + 15 s sub-epoch (P2); parametric link budget (P1) | 2 + 6 + 16 P2 | seconds |
+| **λ** | L4 repeats with 95% CI (TCP iperf3 n=12, aioquic n=7; `experiment_matrix_repeats.sh`, `quic_repeat.sh`, `l4_ci_figure.py`) and routing-epoch sweep 15/30/60/120 s on S1 + S6 full TLE (`P2/scripts/epoch_sweep.py`) | 54 + 24 host runs + 4 P2 runs | host ~4 min; P2 ~1 min |
 
 A few numbers that illustrate the mechanism-level results:
 

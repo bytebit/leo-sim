@@ -1,4 +1,4 @@
-# P3 — K3 分组级切片与传输引擎（alpha + beta + gamma + delta + epsilon + zeta + eta + theta + iota + kappa）
+# P3 — K3 分组级切片与传输引擎（alpha + beta + gamma + delta + epsilon + zeta + eta + theta + iota + kappa + lambda）
 
 P3 在 P2 流级引擎（K2，流体队列、多 epoch 路由）之上增加“切片”级分组仿真：从一次 K2 运行的轨迹中抽取一条 OD 路径（及其备用路径），把路径上的每条有向链路变成逐分组链路，K2 的逐 epoch 链路负载作为**流体背景**注入，只通过残差容量影响分组排队与传输：
 
@@ -10,6 +10,7 @@ C_res(t) = max(0, C_eff(t) - lambda_bg(t))
 - **K3-beta**（`transport_engine.py`）：在同一链路模型上加入 **TCP-SACK / QUIC / MPQUIC** 传输抽象（慢启动、拥塞避免、SACK/ACK 区间丢包检测、RTO/PTO、可选 pacing、多路径调度），与 CBR 对照。
 - **gamma**：链路中断窗口 `LinkSpec.outages`、**DTN 存储-转发抽象**（`protocol="dtn"`：无 ACK/cwnd/重传，逐跳保管缓冲）与多流公平性实验。
 - **iota**（`TransportFlowSpec.cc`）：**CUBIC**（RFC 8312：β=0.7、`W_cubic`、Reno 友好区、fast convergence）与 **BBR**（v1 风格：STARTUP/DRAIN/PROBE_BW/PROBE_RTT、带宽与 RTprop 估计、pacing = gain×btl_bw、paced 重传）拥塞控制抽象；可选 `hystart=True`（延迟型慢启动退出，默认关）；并在 root 主机上**实测执行** L4 回放（iperf3 3.5，Linux TCP cubic/bbr/reno + `tc -s` 每跳丢包；aioquic 1.10 的 QUIC reno/cubic 推 24 MiB；quiche（Rust）的 QUIC cubic/bbr/reno 下载 24 MiB），与 K3 同切片对照。
+- **lambda**（P0 收尾，`scripts/l4_ci_figure.py`）：L4 重复——iperf3 TCP 每条件 n=12（`experiment_matrix_repeats.sh`，`l4_summary.csv` 加 `*_ci95`：cubic+gap sent 34.78 ± 0.90、其余 CI≈0；recv 半宽 0.03–0.42 Mbps），aioquic QUIC 每条件 n=7（`quic_repeat.sh`，`l4_quic_repeats_summary.csv`）；图 `l4_vs_k3_ci.png`。路由周期扫描（P2 `epoch_sweep.py`）见 P2 README。
 - **kappa**（`scripts/calibration_check.py`）：把 K3 切片 RTT 与公开 Starlink 实测（WetLinks TMA'24、Mohan WWW'24、Bülo ICC'24）对照，并用 P1 的 `LinkBudget` 对切片各跳的距离/容量做交叉检查（`data/measurements_reference.csv` → `results_calibration/`）。
 
 ## 目录结构
@@ -36,7 +37,8 @@ P3/
 │   ├── l4_replay_gen.py      # P3-theta：L4 真实协议栈回放生成器（tc/netem + netns + iperf3/quiche 模板）
 │   ├── parse_l4_replay.py    # P3-iota：解析 root 主机采集的 iperf3 JSON + ss 轨迹 → l4_summary / l4_cwnd_trajectory
 │   ├── run_p3_iota.py        # P3-iota：K3 侧 tcp/quic × reno/cubic/bbr × 有无中断（12 变体）+ 与 L4 对照表
-│   └── calibration_check.py  # P3-kappa：K3 RTT / LinkBudget vs 公开 Starlink 实测（离线，读 data/measurements_reference.csv）
+│   ├── calibration_check.py  # P3-kappa：K3 RTT / LinkBudget vs 公开 Starlink 实测（离线，读 data/measurements_reference.csv）
+│   └── l4_ci_figure.py       # P3-lambda：L4 重复（n=12 TCP / n=7 aioquic）±95% CI vs K3 的图（l4_vs_k3_ci.png）
 ├── results/                  # P3-alpha 结果：s1_headroom、s1_maxdemand、s1_maxdemand_longburst、logs
 ├── results_beta/             # P3-beta 结果：slices、runs/<slice>__<variant>/、beta_summary.{csv,json}
 ├── results_gamma/            # P3-gamma 结果：outage/、fairness/、gamma_outage.{csv,json}、gamma_fairness.{csv,json}
@@ -57,7 +59,8 @@ P3/
     ├── P3_eta_阶段报告.md      # eta：全目录接触间隙事件集成（326 事件 → 18 抽样）+ 95% bootstrap CI
     ├── P3_theta_阶段报告.md    # theta：ISTN 指标（transfer efficiency/RTT 分位/buffer-delay %）+ L4 回放生成器
     ├── P3_iota_阶段报告.md     # iota：L4 实测（cubic/bbr/reno）vs K3 对照 + K3 的 CUBIC/BBR 抽象、测试与限制
-    └── P3_kappa_阶段报告.md    # kappa：实测校准 + 运营商优先边界（15 s 亚 epoch、链路预算、ECMP）
+    ├── P3_kappa_阶段报告.md    # kappa：实测校准 + 运营商优先边界（15 s 亚 epoch、链路预算、ECMP）
+    └── P3_lambda_阶段报告.md   # lambda：P0 收尾——L4 重复（n=12 / n=7，CI）与 15 s 亚 epoch 扫描（PD/PC 图）
 ```
 
 ## 快速开始
@@ -112,6 +115,10 @@ python3 scripts/run_p3_iota.py aggregate            # → results_iota/{iota_k3.
 
 # ---------- K3-kappa：实测校准（离线，约 1 秒） ----------
 python3 scripts/calibration_check.py        # → results_calibration/{calibration_rtt.csv,calibration_link_budget.csv,calibration.json}
+
+# ---------- K3-lambda：L4 重复（先解析 raw）与图 ----------
+python3 scripts/parse_l4_replay.py          # 重写 l4_summary.csv（含 *_ci95）、l4_quic_reps.csv、l4_quic_repeats_summary.csv
+python3 scripts/l4_ci_figure.py             # → host_run_2026-12-23/l4_vs_k3_ci.png
 
 # ---------- 本地 Web 界面（使用手册：../用户手册.md） ----------
 python3 -m leo_p3.webapp --port 8765       # 浏览器打开 http://127.0.0.1:8765/
@@ -170,3 +177,4 @@ cd P3 && python3 -m leo_p3.webapp --port 8765    # 浏览器打开 http://127.0.
 - **theta**（[docs/P3_theta_阶段报告.md](docs/P3_theta_阶段报告.md)）：ISTN 风格指标进入传输汇总（`transfer_efficiency`、`rtt_ms_p50/p90/p95/p99`、`buffer_delay_pct`）——s1_maxdemand 1.5 s 运行中 TCP 效率 0.955 / p95 37.97 ms / 缓冲时延 1.08%，QUIC 效率 0.967 / p95 48.03 ms / 3.05%；L4 回放生成器 `l4_replay_gen.py` 把切片 + 间隙翻译为 `tc netem`+`ip netns` 测试台（`setup.sh`/`outage.sh`/`run.sh`/`cleanup.sh`，s1_maxdemand 7 跳 18.09 ms、hop6 57444 kbit/s / 1.964 ms / 83 包），已 `bash -n` 语法检查（本沙箱无 netns 权限，需在 root 机执行）。
 - **iota**（[docs/P3_iota_阶段报告.md](docs/P3_iota_阶段报告.md)）：L4 回放在 root 主机实测——cubic/bbr/reno × 有无 0.25 s 中断 × 3 次，sent 56.76/56.85/56.76 Mbps（无中断，0 重传）、33.82/39.65/36.69 Mbps（有中断；重传 162/396/470）；`tc -s` 显示 Linux 无中断时 0 丢包、有中断只有 hop6 丢 57/61/46 包。K3 同切片（`cc` = reno/cubic/bbr，默认无 HyStart）：36.9/52.3/36.0 Mbps（无中断，queue_drops 191/302/221）、12.2/43.2/24.6 Mbps（有中断）。BBR 与 Linux 最接近（L4/K3 = 1.09× 与 0.92×）；Reno/CUBIC 无中断时只有 Linux 的 ~65%（K3 无 HyStart，慢启动只靠丢包退出）。加 `hystart=True` 后：cubic 53.8/38.0 Mbps（L4/K3 = 1.05×/0.89×，drops 67/216）、reno 43.9/23.8 Mbps（1.29×/1.54×）；默认仍为 `hystart=False` 以保持既有结果不变。QUIC（aioquic 1.10，reno/cubic）：L4 前 2 s 吞吐 49.1（cubic 无中断）/13.8（cubic 0.25 s 中断）/42.2（reno 无中断）/17.1（reno 0.25 s 中断）Mbps，K3 quic 为 53.9/21.4/37.0/20.6 Mbps（L4/K3 = 0.91/0.65/1.14/0.83）；aioquic 无 BBR。再用 quiche（Rust；HyStart++ 默认开；反转整形方向镜像 n7→n0）下载 24 MiB：cubic 27.2（HyStart++ 开）/ 22.6 Mbps（有中断）、`--disable-hystart` 46.6、bbr 47.0/43.1、reno 46.1/42.2 Mbps（完成时平均）；K3 quic 与 quiche 的 bbr 为 0.89–0.97×、cubic gap 1.06×、reno 2.05×（gap）。同方向（quiche POST 上传，需给 apps 的 common.rs 打 POST 补丁）24 MiB：无中断 cubic 4.811 s/41.9、bbr 4.265 s/47.2、reno 4.462 s/45.1 Mbps；0.25 s 中断 cubic 6.580 s/30.6、bbr 5.171 s/38.9、reno 6.074 s/33.1 Mbps；K3-QUIC-BBR = 0.88–0.89×。P3 测试 38 项。
 - **kappa**（[docs/P3_kappa_阶段报告.md](docs/P3_kappa_阶段报告.md)）：实测校准 + 面向运营商的 4 个边界。校准：K3 `s1_maxdemand` 7 跳弯管路径传播下限 RTT 36.19 ms（观测 p50 36.79–44.17 ms）vs WetLinks 弯管均值 31.08/34.56 ms（1.05–1.18×）、全程 61.52/63.53 ms（0.57–0.60×，模型无 PoP/骨干）、Mohan 弯管 35–50 ms（区间内）、Bülo 中位 40–50 ms（0.91–0.92×）；吞吐不可比。另：P1 参数化 `LinkBudget`（`isl.rate_model: link_budget`；S1 切片各跳 196–985 km，默认参数下仅 985 km ISL 跳 166.9 < 200 Gbps）、P2 `ecmp`/`ecmp_hop`（S1 时延并列 0/380 → =SP；等跳 88/380 分流）、P2 15 s 亚 epoch（S1 38.26 vs 37.54 ms，算路 0.74→1.99 s；S6 40.63 vs 40.58 ms，11.25→15.47 s）。P3 测试仍为 38 项。
+- **lambda**（[docs/P3_lambda_阶段报告.md](docs/P3_lambda_阶段报告.md)）：L4 重复与路由周期扫描。TCP n=12：无中断 sent 56.76–56.85 Mbps（CI 0）、recv 49.94–50.53（半宽 0.03–0.17）；+0.25 s 间隙 sent reno 36.69±0.00、bbr 39.65±0.00、cubic 34.78±0.90（双峰 33.82/36.69），L4/K3 goodput 0.92–3.01×；cubic+gap 1.41±0.04×。aioquic n=7：cubic no-gap 48.68±0.40（完成 3.90±0.02 s）、gap 14.49±0.68；reno 41.37±0.61、17.16±0.08 Mbps@2s。15 s 亚 epoch 扫描：S1 SP 算路 0.511（120 s）→1.987 s（15 s），线性 0.042 s/epoch + 0.32 s；时延极差 <2%；S6 11.3–15.5 s 固定开销主导。图：`l4_vs_k3_ci.png`（PD）、`P2/results_beta/subepoch/epoch_sweep.png`（PC）。

@@ -132,6 +132,7 @@ docker run --rm -it -p 8765:8765 leo-sim python3 -m leo_p3.webapp --host 0.0.0.0
 | **θ** | ISTN 风格传输指标（进入每个传输汇总）+ L4 回放生成器（`tc/netem` + `ip netns` 脚本） | — | — |
 | **ι** | 在 root 主机执行 L4 回放（iperf3 cubic/BBR/Reno × 有无中断 × 3 + `tc -s` 丢包）并与 K3 对照；CUBIC/BBR + 可选 HyStart 抽象 | 18 次 L4 + 20 次 K3 | L4 主机约 1 分钟；K3 约 90 s |
 | **κ** | 实测校准（`scripts/calibration_check.py`）；ECMP + 15 s 亚 epoch（P2）；参数化链路预算（P1） | 2 + 6 + 16 次 P2 | 数秒 |
+| **λ** | 带 95% CI 的 L4 重复（TCP iperf3 n=12、aioquic n=7；`experiment_matrix_repeats.sh`、`quic_repeat.sh`、`l4_ci_figure.py`）与 S1 + S6 完整 TLE 的路由周期扫描 15/30/60/120 s（`P2/scripts/epoch_sweep.py`） | 54 + 24 次主机运行 + 4 次 P2 | 主机约 4 分钟；P2 约 1 分钟 |
 
 几个能体现“机制级结论”的数字：
 
