@@ -1,0 +1,8 @@
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.8
+PyYAML>=6.0
+sgp4>=2.23
+pytest>=8.0
+# optional, not required for P1: pyarrow (Parquet outputs), fastapi/uvicorn (HTTP API)
+# The P1 HTTP API uses the Python standard library; outputs are CSV/JSON.

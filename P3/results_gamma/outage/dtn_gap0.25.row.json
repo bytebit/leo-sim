@@ -1,0 +1,22 @@
+{
+  "experiment": "outage",
+  "variant": "dtn_gap0.25",
+  "protocol": "dtn",
+  "gap_s": 0.25,
+  "gap_start_s": 0.5,
+  "buffer_ms": 1000.0,
+  "offered_rate_gbps": 0.05744430161023722,
+  "unique_sent": 11968,
+  "delivered": 11968,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.0,
+  "queue_drops": 0,
+  "goodput_gbps": 0.0574464,
+  "latency_ms_p50": 268.65788135640975,
+  "latency_ms_p95": 268.6578813567058,
+  "latency_ms_p99": 268.65788135673205,
+  "timeouts": 0,
+  "recoveries": 0,
+  "sent_packets_total": 11968,
+  "wall_time_s": 0.33448014200257603
+}

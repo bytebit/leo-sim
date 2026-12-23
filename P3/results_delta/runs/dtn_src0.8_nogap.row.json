@@ -1,0 +1,23 @@
+{
+  "experiment": "dtn_controls",
+  "variant": "dtn_src0.8_nogap",
+  "protocol": "dtn",
+  "gaps": "none",
+  "buffer_ms": 1000.0,
+  "offered_rate_gbps": 0.04595544128818978,
+  "init_cwnd_packets": 10,
+  "unique_sent": 9575,
+  "delivered": 9575,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.0,
+  "queue_drops": 0,
+  "goodput_gbps": 0.04596,
+  "latency_ms_p50": 18.693360290636065,
+  "latency_ms_p95": 18.693360290636175,
+  "latency_ms_p99": 18.693360290636175,
+  "latency_ms_max": 18.693360290636505,
+  "timeouts": 0,
+  "recoveries": 0,
+  "sent_packets_total": 9575,
+  "wall_time_s": 0.32429564600170124
+}

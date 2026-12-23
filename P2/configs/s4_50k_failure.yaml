@@ -1,0 +1,36 @@
+scenario_id: s4_50k_failure
+base_scenario: ../P1/configs/s4_50k.yaml
+duration_s: 600
+routing_epoch_s: 120
+queue_dt_s: 5.0
+metric_step_s: 10.0
+traffic:
+  active_gs: 30
+  n_flows: 10000
+  load_fraction: 0.8
+  model: gravity
+  seed: 20261221
+  capacity_aware: true
+  hotspot_gs: 3
+  hotspot_boost: 4.0
+routing:
+  protocols:
+  - sp
+  - load_aware
+  - hierls
+  - geogrid
+  - srv6
+  - cgr_lite
+  planes_per_area: 5
+  congestion_weight: 2.0
+  congestion_scale_ms: 25.0
+  damping_alpha: 0.35
+  cgr_outage_penalty_ms: 25.0
+  tle_lat_bins: 6
+  tle_lon_bins: 6
+failures:
+- name: random_isl_burst
+  t_start_s: 240.0
+  duration_s: 120.0
+  n_random_edges: 20
+  seed: 7

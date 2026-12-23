@@ -1,0 +1,23 @@
+{
+  "experiment": "periodic",
+  "variant": "cbr_periodic",
+  "protocol": "cbr",
+  "gaps": "0.3-0.55;0.9-1.15;1.5-1.75",
+  "buffer_ms": 10.0,
+  "offered_rate_gbps": 0.05744430161023722,
+  "init_cwnd_packets": null,
+  "unique_sent": 11968,
+  "delivered": 7565,
+  "delivery_ratio": 0.6321022727272727,
+  "retransmission_ratio": 0.0,
+  "queue_drops": 4403,
+  "goodput_gbps": 0.036312,
+  "latency_ms_p50": 32.4830474829958,
+  "latency_ms_p95": 32.56030610737892,
+  "latency_ms_p99": 282.4472498730595,
+  "latency_ms_max": 282.4472498730636,
+  "timeouts": 0,
+  "recoveries": 0,
+  "sent_packets_total": 11968,
+  "wall_time_s": 0.3743633780031814
+}

@@ -1,0 +1,55 @@
+[
+  {
+    "protocol": "sp",
+    "scenario_id": "s1_flow",
+    "n_sats": 1584,
+    "active_gs": 20,
+    "n_flows": 1000,
+    "od_pairs": 380,
+    "total_demand_gbps": 799.9999999999995,
+    "avg_hops": 12.194533013408854,
+    "fallback_fraction": 0.0,
+    "avg_sr_header_bytes": 0.0,
+    "latency_ms_mean": 38.278426240158865,
+    "latency_ms_p95_step_mean": 70.7080060775999,
+    "loss_prob_mean": 0.0,
+    "delivery_ratio": 1.0,
+    "throughput_gbps_mean": 800.0,
+    "max_util": 0.44298760291371553,
+    "avg_util": 0.007623965622637602,
+    "peak_queue_mb": 0.0,
+    "compute_time_s": 1.264465020998614,
+    "routing_epochs": 10,
+    "state_summary": {
+      "per_source_dijkstra": true
+    },
+    "notes": "centralized snapshot Dijkstra; max_hops=31"
+  },
+  {
+    "protocol": "hop_count",
+    "scenario_id": "s1_flow",
+    "n_sats": 1584,
+    "active_gs": 20,
+    "n_flows": 1000,
+    "od_pairs": 380,
+    "total_demand_gbps": 799.9999999999995,
+    "avg_hops": 10.232044920887022,
+    "fallback_fraction": 0.0,
+    "avg_sr_header_bytes": 0.0,
+    "latency_ms_mean": 41.93179668518361,
+    "latency_ms_p95_step_mean": 79.4894426678455,
+    "loss_prob_mean": 0.0,
+    "delivery_ratio": 1.0,
+    "throughput_gbps_mean": 800.0,
+    "max_util": 0.5026988475631953,
+    "avg_util": 0.00639702714653768,
+    "peak_queue_mb": 0.0,
+    "compute_time_s": 1.22775951299991,
+    "routing_epochs": 10,
+    "state_summary": {
+      "per_source_dijkstra": true,
+      "cost": "1 per hop + 1e-3*delay_ms tie-break"
+    },
+    "notes": "least-hop routing (delay tie-break); max_hops=21"
+  }
+]

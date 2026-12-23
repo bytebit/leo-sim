@@ -1,0 +1,19 @@
+{
+  "slice": "s1_headroom",
+  "variant": "quic_nopacing",
+  "config": {
+    "protocol": "quic",
+    "pacing": false
+  },
+  "slice_info": {
+    "strategy": "max_headroom",
+    "active_s": 3.0,
+    "window_s": 5.0,
+    "cap_scale": 0.0005
+  },
+  "cap_scale": 0.0005,
+  "r_epoch_scaled_gbps": 0.03258530742930029,
+  "extra": {
+    "kind": "transport"
+  }
+}

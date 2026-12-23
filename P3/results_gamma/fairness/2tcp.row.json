@@ -1,0 +1,24 @@
+{
+  "experiment": "fairness",
+  "variant": "2tcp",
+  "flows": "tcp+tcp",
+  "n_flows": 2,
+  "flow_goodputs_gbps": [
+    0.0131648,
+    0.0195904
+  ],
+  "jain": 0.9629432312548295,
+  "total_goodput_gbps": 0.0327552,
+  "flow_delivery_ratios": [
+    1.0,
+    1.0
+  ],
+  "flow_retransmission_ratios": [
+    0.06796556411418214,
+    0.0368156073001888
+  ],
+  "total_timeouts": 0,
+  "total_recoveries": 5,
+  "latency_ms_p95_max": 71.33565752871552,
+  "wall_time_s": 0.2447665159997996
+}

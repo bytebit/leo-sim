@@ -1,0 +1,23 @@
+{
+  "experiment": "start_sweep",
+  "variant": "tcp_s0.3",
+  "protocol": "tcp",
+  "gaps": "0.3-0.55",
+  "buffer_ms": 10.0,
+  "offered_rate_gbps": null,
+  "init_cwnd_packets": 10,
+  "unique_sent": 2258,
+  "delivered": 2258,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.2694920737625364,
+  "queue_drops": 629,
+  "goodput_gbps": 0.0108384,
+  "latency_ms_p50": 18.86047869456653,
+  "latency_ms_p95": 319.70212071309635,
+  "latency_ms_p99": 430.51827696705016,
+  "latency_ms_max": 457.3528352732918,
+  "timeouts": 2,
+  "recoveries": 4,
+  "sent_packets_total": 3091,
+  "wall_time_s": 0.35021729599975515
+}

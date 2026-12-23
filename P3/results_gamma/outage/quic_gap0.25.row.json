@@ -1,0 +1,22 @@
+{
+  "experiment": "outage",
+  "variant": "quic_gap0.25",
+  "protocol": "quic",
+  "gap_s": 0.25,
+  "gap_start_s": 0.5,
+  "buffer_ms": 10.0,
+  "offered_rate_gbps": 0.05744430161023722,
+  "unique_sent": 4283,
+  "delivered": 4283,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.053480662983425416,
+  "queue_drops": 238,
+  "goodput_gbps": 0.0205584,
+  "latency_ms_p50": 18.693360290636118,
+  "latency_ms_p95": 79.34062907698218,
+  "latency_ms_p99": 313.4768697636832,
+  "timeouts": 2,
+  "recoveries": 3,
+  "sent_packets_total": 4525,
+  "wall_time_s": 0.8996272169970325
+}

@@ -1,0 +1,10 @@
+[project]
+name = "leo-sim-p2"
+version = "0.2.0"
+description = "LEO-Sim P2 (alpha): flow-level engine and routing baselines"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "../P1"]
+testpaths = ["tests"]
+addopts = "-q"

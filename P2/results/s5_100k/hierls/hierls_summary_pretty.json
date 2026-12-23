@@ -1,0 +1,30 @@
+{
+  "protocol": "hierls",
+  "scenario_id": "s5_100k_flow",
+  "n_sats": 100000,
+  "active_gs": 20,
+  "n_flows": 10000,
+  "od_pairs": 380,
+  "total_demand_gbps": 1279.9999999999995,
+  "avg_hops": 106.58458940946954,
+  "fallback_fraction": 0.0,
+  "avg_sr_header_bytes": 0.0,
+  "latency_ms_mean": 207.5062744830402,
+  "latency_ms_p95_step_mean": 393.70201956733473,
+  "loss_prob_mean": 0.2998478838876821,
+  "delivery_ratio": 0.7001521161123179,
+  "throughput_gbps_mean": 896.1947086237667,
+  "max_util": 2.0161122785286114,
+  "avg_util": 0.0017050891417345433,
+  "peak_queue_mb": 25134.216439591462,
+  "compute_time_s": 7.259992506999879,
+  "routing_epochs": 5,
+  "state_summary": {
+    "n_areas": 200,
+    "area_graph_nodes": 220,
+    "local_tree_parents": 100000,
+    "fallback_ods": 0,
+    "planes_per_area": 5
+  },
+  "notes": "two-level hub/area routing (local trees + area graph + GS bridges); 0 ODs fell back to SP; max_hops=255"
+}

@@ -1,0 +1,16 @@
+# secrets
+.githubkey
+
+# python caches / envs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+build/
+dist/
+
+# large/local artefacts not part of the public snapshot
+P1/results/
+papers/
+*.log

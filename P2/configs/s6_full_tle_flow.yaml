@@ -1,0 +1,31 @@
+scenario_id: s6_full_tle_flow
+base_scenario: ../P1/configs/s6_tle_starlink_full.yaml
+duration_s: 600
+routing_epoch_s: 60
+queue_dt_s: 2.0
+metric_step_s: 10.0
+traffic:
+  active_gs: 30
+  n_flows: 2000
+  load_fraction: 0.5
+  model: gravity
+  seed: 20261221
+  capacity_aware: true
+  hotspot_gs: 3
+  hotspot_boost: 4.0
+routing:
+  protocols:
+  - sp
+  - load_aware
+  - hierls
+  - geogrid
+  - srv6
+  - cgr_lite
+  planes_per_area: 5
+  congestion_weight: 2.0
+  congestion_scale_ms: 25.0
+  damping_alpha: 0.35
+  cgr_outage_penalty_ms: 25.0
+  tle_lat_bins: 6
+  tle_lon_bins: 6
+failures: []

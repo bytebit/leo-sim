@@ -1,0 +1,18 @@
+{
+  "snapshot_id": "starlink_20261221",
+  "source_url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle",
+  "source": "CelesTrak GP/TLE (GROUP=starlink)",
+  "retrieved_at_utc": "2026-12-21T07:07:27Z",
+  "retrieval_note": "Fetched via permitted web_fetch tool; response truncated at 1,000,000 bytes, so snapshot is a complete-record prefix of the catalog (not the full catalog).",
+  "raw_file": "starlink.tle",
+  "raw_sha256": "2d5fc1d863a0142c15e8b569f4281fc7959422b2c74777894f7c1b0b75cc1d12",
+  "n_records": 5952,
+  "n_duplicates_removed": 0,
+  "tle_epoch_min_utc": "2026-12-18T21:57:54.491328+00:00",
+  "tle_epoch_max_utc": "2026-12-21T04:21:22.123584+00:00",
+  "filters": {
+    "group": "starlink",
+    "valid_checksum": true,
+    "dedupe_by": "NORAD ID"
+  }
+}

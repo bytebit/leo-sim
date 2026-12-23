@@ -1,0 +1,28 @@
+{
+  "protocol": "geogrid",
+  "scenario_id": "s5_100k_flow",
+  "n_sats": 100000,
+  "active_gs": 20,
+  "n_flows": 10000,
+  "od_pairs": 380,
+  "total_demand_gbps": 1280.0000000000002,
+  "avg_hops": 48.18258113626026,
+  "fallback_fraction": 0.8898032683295873,
+  "avg_sr_header_bytes": 0.0,
+  "latency_ms_mean": 98.80056110660911,
+  "latency_ms_p95_step_mean": 182.62799595071266,
+  "loss_prob_mean": 0.8044165888307394,
+  "delivery_ratio": 0.1955834111692606,
+  "throughput_gbps_mean": 250.34676629665358,
+  "max_util": 3.0896194023932035,
+  "avg_util": 0.000770880341017526,
+  "peak_queue_mb": 8864.17039780217,
+  "compute_time_s": 31.67023035499733,
+  "routing_epochs": 5,
+  "state_summary": {
+    "max_greedy_steps": 128,
+    "fallback_ods": 348,
+    "sp_fallback": true
+  },
+  "notes": "greedy ECEF distance-to-destination on combined graph; 348 ODs fell back to SP; max_hops=116"
+}

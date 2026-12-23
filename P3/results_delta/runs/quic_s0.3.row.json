@@ -1,0 +1,23 @@
+{
+  "experiment": "start_sweep",
+  "variant": "quic_s0.3",
+  "protocol": "quic",
+  "gaps": "0.3-0.55",
+  "buffer_ms": 10.0,
+  "offered_rate_gbps": null,
+  "init_cwnd_packets": 10,
+  "unique_sent": 2579,
+  "delivered": 2579,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.1634771326629906,
+  "queue_drops": 416,
+  "goodput_gbps": 0.0123792,
+  "latency_ms_p50": 18.693360290636132,
+  "latency_ms_p95": 320.70483113667683,
+  "latency_ms_p99": 517.2545402013316,
+  "latency_ms_max": 637.1937272177199,
+  "timeouts": 3,
+  "recoveries": 4,
+  "sent_packets_total": 3083,
+  "wall_time_s": 0.5224420779995853
+}

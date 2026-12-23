@@ -1,0 +1,30 @@
+{
+  "slice": "s1_maxdemand",
+  "variant": "quic_nopacing",
+  "protocol": "quic",
+  "scheduler": "round_robin",
+  "n_paths": 1,
+  "offered_gbps": null,
+  "unique_sent": 8199,
+  "delivered": 8199,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.021365481021723563,
+  "queue_drops": 179,
+  "goodput_gbps": 0.0524736,
+  "latency_ms_p50": 25.52276122670505,
+  "latency_ms_p95": 31.728595797208158,
+  "latency_ms_p99": 80.53051211296669,
+  "timeouts": 0,
+  "recoveries": 1,
+  "loss_events": 179,
+  "avg_cwnd_packets_sum": 258.96936678499713,
+  "max_cwnd_packets_sum": 492.0,
+  "sent_packets_total": 8378,
+  "path_sent": [
+    8199
+  ],
+  "wall_time_s": 2.7922882509992633,
+  "r_epoch_scaled_gbps": 0.05744430161023722,
+  "active_s": 1.5,
+  "cap_scale": 0.001
+}

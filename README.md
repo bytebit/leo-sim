@@ -6,7 +6,7 @@
 
 Real-TLE topology and contact intervals (P1) → flow-level routing (P2, *K2*) → packet-level slices with CBR / TCP-SACK / QUIC / MPQUIC / DTN abstractions (P3, *K3*), plus a local web console.
 
-> Research prototype — α–ζ increments, December 2026. P1 12 tests · P2 8 tests · P3 31 tests (all green).
+> Research prototype — α–η increments, December 2026. P1 12 tests · P2 8 tests · P3 31 tests (all green).
 
 ---
 
@@ -32,9 +32,10 @@ P2/        K2 flow-level engine: 6 routing baselines, fluid queues, failures,
            P2-beta (shared GS capacity, IPF traffic, CGR-lite)     (leo_p2,  8 tests)
 P3/        K3 packet-level slice engine + transport abstractions + experiments
            α (CBR) · β (TCP/QUIC/MPQUIC) · γ (outages/DTN/fairness) · δ (phase/params)
-           · ε/ζ (P1 contact-gap driven outages, prefix & full TLE)  (leo_p3, 31 tests)
+           · ε/ζ (P1 contact-gap driven outages, prefix & full TLE)
+           · η (full-catalogue gap ensemble, bootstrap 95% CI)   (leo_p3, 31 tests)
 P1/configs, P2/configs          scenario YAMLs (s0 smoke, s1 1.6k, s4 50k, s5 100k, s6 TLE …)
-P3/scripts                      resumable experiment drivers (alpha … epsilon)
+P3/scripts                      resumable experiment drivers (alpha … eta)
 P3/leo_p3/webapp.py, webui.html local web console
 P3/docs/, P2/docs/              stage reports and how-to guides (Chinese)
 用户手册.md                       full system user manual (Chinese)
@@ -93,12 +94,14 @@ python3 -m leo_p3.webapp --port 8765   # console at http://127.0.0.1:8765/
 | **δ** | Outage phase sweep, DTN rate/buffer controls, periodic outages, IW-32 | 19 | ~12 s |
 | **ε** | P1 contact-gap driven outages, 5,952-sat prefix TLE slice | 10 | ~10 s (+ build) |
 | **ζ** | Complete 10,532-sat catalogue contact gap + resume variants | 10 | ~10 s (+ 23 s build) |
+| **η** | Full-catalogue contact-gap ensemble: 18 gap-stratified events × TCP/QUIC/DTN + bootstrap 95% CI | 54 | ~3 min (chunked) |
 
 A few numbers that illustrate the mechanism-level results:
 
 - **Byte-exact capacity accounting (α).** Below the residual capacity a CBR probe sees zero loss and latency = propagation; above it, the drop-tail goodput plateau is reproduced by "residual × burst + 80 Mb buffer absorption" to better than 0.03 %.
 - **Transport under a shared bottleneck (β).** In 1.5–3 s transfers, paced TCP/QUIC goodput is 30–61 % of the bottleneck: slow-start overshoot → halve → additive increase cannot climb back within the flow; pacing × buffer depth flips the ranking between slices; MPQUIC aggregation reaches 0.068 Gbps on `s1_maxdemand` (vs 0.035 single-path).
 - **Contact gaps dominate (γ–ζ).** With a 25–35 s contact gap (P1 TLE contact table), TCP/QUIC send only what fits before the gap and recover slowly (RTO clears the scoreboard; QUIC's PTO does not shrink cwnd, but delayed-ACK RTT samples inflate srtt); DTN with enough custody storage delivers 100 % with zero loss at the price of a uniform latency shift; CBR loses 74 %. The full catalogue reverses the prefix-only view once more (see the PB paper).
+- **Gap ensemble with confidence intervals (η).** Across 18 OD-distinct contact-gap events (6 each at 15/25/35 s): DTN delivers 100 % (goodput = 50 Mbps bottleneck, zero loss); QUIC delivers 100 % at 42 % retransmissions / 27 timeouts on average; TCP leaves 16.7 % of events with delivery < 1 (post-gap recovery unfinished) with 34 % retransmissions. TCP/QUIC goodput CIs overlap completely (0.0029–0.0051 Gbps) — the difference is in delivery tail, retransmissions and timeouts.
 - **RTO/PTO details matter.** TCP-SACK recovery follows RFC 6675-style scoreboard reset + in-order slow start; QUIC's PTO cap (`pto_max_interval_s`) trades probe frequency against overhead — both are covered by tests.
 
 ---
@@ -130,7 +133,7 @@ LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented i
 | Document | Content |
 |---|---|
 | [`用户手册.md`](用户手册.md) | Full user manual (Chinese): environment, P1/P2/P3 usage, parameters, result fields, FAQ, extension guide |
-| [`P3/docs/`](P3/docs/) | Six stage reports: [`P3_阶段报告.md`](P3/docs/P3_阶段报告.md) (α), [`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md), [`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md), [`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md), [`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md), [`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md) |
+| [`P3/docs/`](P3/docs/) | Seven stage reports: [`P3_阶段报告.md`](P3/docs/P3_阶段报告.md) (α), [`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md), [`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md), [`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md), [`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md), [`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md), [`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md), [`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md), [`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
 | [`LEO仿真系统设计目标与用户需求_调研.md`](LEO仿真系统设计目标与用户需求_调研.md) | Literature & standards survey: user personas, 12 design goals G1–G12, capability matrix vs Hypatia / StarryNet / xeoverse / RHONE / LEOCraft / StarPerf, gap analysis (20 sources) |
 | `P1/README.md`, `P2/README.md`, `P3/README.md` | Layer-level READMEs with commands and result summaries |

@@ -1,0 +1,10 @@
+[project]
+name = "leo-sim-p1"
+version = "0.1.0"
+description = "LEO-Sim P1: orbit, real-TLE pipeline, and terminal-constrained topology kernel"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"

@@ -4,7 +4,7 @@
 
 真实 TLE 拓扑与接触区间（P1）→ 流级路由（P2，*K2*）→ 分组级切片，含 CBR / TCP-SACK / QUIC / MPQUIC / DTN 抽象（P3，*K3*），并附带本地 Web 控制台。
 
-> 研究原型 —— 2026 年 12 月，α–ζ 增量。P1 12 项测试 · P2 8 项测试 · P3 31 项测试（全部通过）。
+> 研究原型 —— 2026 年 12 月，α–η 增量。P1 12 项测试 · P2 8 项测试 · P3 31 项测试（全部通过）。
 
 [English](README.md) | **简体中文**
 
@@ -30,9 +30,10 @@ P1/        轨道与拓扑内核：TLE/SGP4、Walker、终端受限 ISL、接触
            CLI + HTTP 查询 API + 静态看板                       （leo_sim，12 项测试）
 P2/        K2 流级引擎：6 种路由基线、流体队列、故障注入、
            P2-beta（共享 GS 容量、IPF 流量、CGR-lite）          （leo_p2，8 项测试）
-P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 ζ） + Web 控制台
+P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 η） + Web 控制台
            α（CBR）· β（TCP/QUIC/MPQUIC）· γ（中断/DTN/公平性）· δ（相位/参数）
-           · ε/ζ（P1 接触间隙驱动，前缀与完整目录）             （leo_p3，31 项测试）
+           · ε/ζ（P1 接触间隙驱动，前缀与完整目录）
+           · η（全目录间隙事件集成 + bootstrap 95% CI）       （leo_p3，31 项测试）
 P1/configs, P2/configs            场景 YAML（s0 smoke、s1 1.6k、s4 50k、s5 100k、s6 TLE 等）
 P3/scripts                        可续跑的实验驱动（alpha … epsilon）
 P3/leo_p3/webapp.py, webui.html   本地 Web 控制台
@@ -93,12 +94,14 @@ python3 -m leo_p3.webapp --port 8765   # 浏览器打开 http://127.0.0.1:8765/
 | **δ** | 中断相位扫描、DTN 速率/缓冲对照、周期中断、IW-32 | 19 | 约 12 s |
 | **ε** | P1 接触间隙驱动中断，5,952 颗前缀 TLE 切片 | 10 | 约 10 s（另加 build） |
 | **ζ** | 完整 10,532 颗目录接触间隙 + resume 变体 | 10 | 约 10 s（另加 23 s build） |
+| **η** | 全目录接触间隙事件集成：按间隙长度分层 18 事件 × TCP/QUIC/DTN + bootstrap 95% CI | 54 | 约 3 分钟（分段） |
 
 几个能体现“机制级结论”的数字：
 
 - **逐字节的容量记账（α）。** 残差容量以下 CBR 探测流零丢包且时延=传播时延；超过后，drop-tail 的 goodput 平台可由“残差 × 突发时长 + 80 Mb 缓冲吸收”复算，误差 < 0.03%。
 - **共享瓶颈下的传输（β）。** 在 1.5–3 s 的短传输中，pacing 后的 TCP/QUIC goodput 只有瓶颈的 30–61%：慢启动超调 → 减半 → 拥塞避免在流结束前爬不回 BDP；pacing × 缓冲深度的交互会让排序在两条切片间翻转；MPQUIC 聚合在 `s1_maxdemand` 上达到 0.068 Gbps（单路径 0.035）。
 - **接触间隙主导结局（γ–ζ）。** 25–35 s 的接触间隙（来自 P1 TLE 接触表）下，TCP/QUIC 只能发出间隙前的数据、恢复缓慢（RTO 清空 scoreboard；QUIC 的 PTO 不缩窗，但延迟 ACK 会把 srtt 抬高）；DTN 在保管存储足够时 100% 送达、零丢包，代价是时延整体平移；CBR 丢失 74%。完整目录与仅前缀目录的结论还会再次反转（见 PB 论文）。
+- **带置信区间的间隙集成（η）。** 18 个 OD 互不重复的接触间隙事件（15/25/35 s 各 6 个）：DTN 100% 送达（goodput = 50 Mbps 瓶颈、零丢包）；QUIC 100% 送达但平均重传率 42%、超时 27 次；TCP 有 16.7% 的事件送达 < 1（间隙后恢复未完成），重传率 34%。TCP/QUIC 的 goodput CI 完全重叠（0.0029–0.0051 Gbps）——差异在送达尾部、重传与超时上。
 - **RTO/PTO 细节很重要。** TCP-SACK 恢复按 RFC 6675 风格清空 scoreboard 后顺序慢启动；QUIC 的 PTO 上限（`pto_max_interval_s`）在探测频率与开销间权衡——两者都有测试覆盖。
 
 ---
@@ -130,7 +133,7 @@ LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段
 | 文档 | 内容 |
 |---|---|
 | [`用户手册.md`](用户手册.md) | 全系统使用手册：环境、P1/P2/P3 用法、参数、结果字段、FAQ、扩展指南 |
-| [`P3/docs/`](P3/docs/) | 六份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md) |
+| [`P3/docs/`](P3/docs/) | 七份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md)、[`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md)、[`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md)、[`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
 | [`LEO仿真系统设计目标与用户需求_调研.md`](LEO仿真系统设计目标与用户需求_调研.md) | 文献与标准调研：6 类用户、12 条设计目标 G1–G12、与 Hypatia / StarryNet / xeoverse / RHONE / LEOCraft / StarPerf 的能力矩阵、差距分析（20 条出处） |
 | `P1/README.md`、`P2/README.md`、`P3/README.md` | 各层 README，含命令与结果摘要 |

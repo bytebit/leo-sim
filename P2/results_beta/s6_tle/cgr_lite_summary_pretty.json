@@ -1,0 +1,26 @@
+{
+  "protocol": "cgr_lite",
+  "scenario_id": "s6_tle_flow",
+  "n_sats": 5952,
+  "active_gs": 30,
+  "n_flows": 2000,
+  "od_pairs": 870,
+  "total_demand_gbps": 1199.9999999999998,
+  "avg_hops": 23.604305024613502,
+  "fallback_fraction": 0.0,
+  "avg_sr_header_bytes": 0.0,
+  "latency_ms_mean": 40.28667065450625,
+  "latency_ms_p95_step_mean": 78.95083019350713,
+  "loss_prob_mean": 0.0,
+  "delivery_ratio": 1.0,
+  "throughput_gbps_mean": 1199.9999999999998,
+  "max_util": 0.4974221327738091,
+  "avg_util": 0.0062654672685655,
+  "peak_queue_mb": 0.0,
+  "compute_time_s": 7.511740389003535,
+  "routing_epochs": 10,
+  "state_summary": {
+    "per_source_dijkstra": true
+  },
+  "notes": "CGR-lite: SP with one-epoch contact-lookahead penalty on edges leaving the contact set"
+}

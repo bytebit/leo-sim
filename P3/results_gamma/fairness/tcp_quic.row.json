@@ -1,0 +1,24 @@
+{
+  "experiment": "fairness",
+  "variant": "tcp_quic",
+  "flows": "tcp+quic",
+  "n_flows": 2,
+  "flow_goodputs_gbps": [
+    0.0125312,
+    0.0209344
+  ],
+  "jain": 0.9406886161724134,
+  "total_goodput_gbps": 0.0334656,
+  "flow_delivery_ratios": [
+    1.0,
+    1.0
+  ],
+  "flow_retransmission_ratios": [
+    0.08376228357510529,
+    0.01889622075584883
+  ],
+  "total_timeouts": 0,
+  "total_recoveries": 5,
+  "latency_ms_p95_max": 76.01497283876701,
+  "wall_time_s": 0.7860193040032755
+}

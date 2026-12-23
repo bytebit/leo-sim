@@ -1,0 +1,75 @@
+scenario_id: s0_smoke
+epoch_utc: '2026-12-21T06:00:00Z'
+duration_s: 600
+contact_step_s: 10
+terminals:
+  count: 4
+  layout:
+  - intra_prev
+  - intra_next
+  - inter_ring
+constellation:
+  source: walker
+  j2: true
+  shells:
+  - id: shell1
+    altitude_km: 550.0
+    inclination_deg: 53.0
+    planes: 10
+    sats_per_plane: 10
+    phasing: 1
+    walker_type: delta
+isl:
+  max_range_km: 5400.0
+  atmosphere_clearance_km: 100.0
+  max_tracking_rate_deg_s: 1.0
+  acquisition_s: 5.0
+  release_s: 1.0
+  handover_mode: make_before_break
+  rate_profile:
+  - max_range_km: 3000.0
+    gbps: 200.0
+  - max_range_km: 5400.0
+    gbps: 100.0
+ground_stations:
+  items:
+  - id: GS000
+    name: Beijing
+    lat_deg: 39.9042
+    lon_deg: 116.4074
+    alt_km: 0.05
+    elevation_mask_deg: 10
+    antennas: 4
+    feeder_capacity_gbps: 20
+  - id: GS001
+    name: London
+    lat_deg: 51.5074
+    lon_deg: -0.1278
+    alt_km: 0.02
+    elevation_mask_deg: 10
+    antennas: 4
+    feeder_capacity_gbps: 20
+  - id: GS002
+    name: NewYork
+    lat_deg: 40.7128
+    lon_deg: -74.006
+    alt_km: 0.01
+    elevation_mask_deg: 10
+    antennas: 4
+    feeder_capacity_gbps: 20
+  - id: GS003
+    name: Sydney
+    lat_deg: -33.8688
+    lon_deg: 151.2093
+    alt_km: 0.02
+    elevation_mask_deg: 10
+    antennas: 4
+    feeder_capacity_gbps: 20
+  - id: GS004
+    name: SaoPaulo
+    lat_deg: -23.5505
+    lon_deg: -46.6333
+    alt_km: 0.76
+    elevation_mask_deg: 10
+    antennas: 4
+    feeder_capacity_gbps: 20

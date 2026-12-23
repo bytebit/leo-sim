@@ -1,0 +1,19 @@
+{
+  "slice": "s1_maxdemand",
+  "variant": "quic",
+  "config": {
+    "protocol": "quic",
+    "pacing": true
+  },
+  "slice_info": {
+    "strategy": "max_demand",
+    "active_s": 1.5,
+    "window_s": 3.0,
+    "cap_scale": 0.001
+  },
+  "cap_scale": 0.001,
+  "r_epoch_scaled_gbps": 0.05744430161023722,
+  "extra": {
+    "kind": "transport"
+  }
+}

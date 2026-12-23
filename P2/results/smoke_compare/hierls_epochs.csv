@@ -1,0 +1,3 @@
+epoch,t_s,T_epoch_s,total_demand_gbps,od_pairs,flows,avg_hops,fallback_fraction,avg_sr_header_bytes,active_isl_edges,active_gs_links,failed_edges,max_util_epoch,avg_latency_ms_epoch,loss_prob_epoch,routing_compute_s
+0,0.0,30.0,200.00000000000003,20,20,31.9009856173672,0.0,0.0,3167,5,0,0.5339938340131967,109.56636400518715,0.0,0.0053
+1,30.0,30.0,200.00000000000003,20,20,31.401486215962574,0.0,0.0,3167,5,0,0.5339938340131967,94.76582356061809,0.0,0.0053

@@ -1,0 +1,362 @@
+[
+  {
+    "rep": -1,
+    "protocol": "sp",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.278426240158865,
+    "avg_hops": 12.194533013408854,
+    "max_util": 0.44298760291371553,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": -1,
+    "protocol": "load_aware",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.279224240121714,
+    "avg_hops": 12.188830640900195,
+    "max_util": 0.44298760291371553,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": -1,
+    "protocol": "srv6",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.278426240158865,
+    "avg_hops": 12.194533013408854,
+    "max_util": 0.44298760291371553,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": -1,
+    "protocol": "hierls",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 74.54313801263247,
+    "avg_hops": 22.485674483800747,
+    "max_util": 0.7653520853564123,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": -1,
+    "protocol": "geogrid",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 59.75789295045268,
+    "avg_hops": 17.45044083010348,
+    "max_util": 0.4805192533143547,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": -1,
+    "protocol": "cgr_lite",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.278426240158865,
+    "avg_hops": 12.194533013408854,
+    "max_util": 0.44298760291371553,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 0,
+    "protocol": "sp",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.10253590249248,
+    "avg_hops": 12.185020275233377,
+    "max_util": 0.4687204452519872,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 0,
+    "protocol": "load_aware",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.10343034221584,
+    "avg_hops": 12.183847114881825,
+    "max_util": 0.4687204452519872,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 0,
+    "protocol": "srv6",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.10253590249248,
+    "avg_hops": 12.185020275233377,
+    "max_util": 0.4687204452519872,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 0,
+    "protocol": "hierls",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 73.91392697991948,
+    "avg_hops": 22.412663595247608,
+    "max_util": 0.7653655761035426,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 0,
+    "protocol": "geogrid",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 59.607736002883485,
+    "avg_hops": 17.45866436957616,
+    "max_util": 0.4764168556048391,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 0,
+    "protocol": "cgr_lite",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.10253590249248,
+    "avg_hops": 12.185020275233377,
+    "max_util": 0.4687204452519872,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 1,
+    "protocol": "sp",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.346935863113046,
+    "avg_hops": 12.206764042079202,
+    "max_util": 0.43707106655293365,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 1,
+    "protocol": "load_aware",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.34793390979129,
+    "avg_hops": 12.19741868380557,
+    "max_util": 0.43707106655293365,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 1,
+    "protocol": "srv6",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.346935863113046,
+    "avg_hops": 12.206764042079202,
+    "max_util": 0.43707106655293365,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 1,
+    "protocol": "hierls",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 74.37235734485272,
+    "avg_hops": 22.4173084258402,
+    "max_util": 0.7818457914149427,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 1,
+    "protocol": "geogrid",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 59.77474189982156,
+    "avg_hops": 17.459479909495236,
+    "max_util": 0.481797098892188,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 1,
+    "protocol": "cgr_lite",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.346935863113046,
+    "avg_hops": 12.206764042079202,
+    "max_util": 0.43707106655293365,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 2,
+    "protocol": "sp",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.078526307828874,
+    "avg_hops": 12.12795081946258,
+    "max_util": 0.4432074464521847,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 2,
+    "protocol": "load_aware",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.07897282009942,
+    "avg_hops": 12.122520367432433,
+    "max_util": 0.4432074464521847,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 2,
+    "protocol": "srv6",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.078526307828874,
+    "avg_hops": 12.12795081946258,
+    "max_util": 0.4432074464521847,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 2,
+    "protocol": "hierls",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 74.4903434811739,
+    "avg_hops": 22.463133248008,
+    "max_util": 0.7379101892585535,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 2,
+    "protocol": "geogrid",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 59.72527445452105,
+    "avg_hops": 17.44978000859369,
+    "max_util": 0.4989762589683061,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 2,
+    "protocol": "cgr_lite",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.078526307828874,
+    "avg_hops": 12.12795081946258,
+    "max_util": 0.4432074464521847,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 3,
+    "protocol": "sp",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.22475239946824,
+    "avg_hops": 12.154595262719102,
+    "max_util": 0.4949194700925569,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 3,
+    "protocol": "load_aware",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.22558438297486,
+    "avg_hops": 12.146700246980854,
+    "max_util": 0.4949194700925569,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 3,
+    "protocol": "srv6",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.22475239946824,
+    "avg_hops": 12.154595262719102,
+    "max_util": 0.4949194700925569,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 3,
+    "protocol": "hierls",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 74.37698678749784,
+    "avg_hops": 22.428343513201703,
+    "max_util": 0.7809602921874373,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 3,
+    "protocol": "geogrid",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 59.96757610053696,
+    "avg_hops": 17.4474692568059,
+    "max_util": 0.49056757908973336,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 3,
+    "protocol": "cgr_lite",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.22475239946824,
+    "avg_hops": 12.154595262719102,
+    "max_util": 0.4949194700925569,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 4,
+    "protocol": "sp",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.69946431441179,
+    "avg_hops": 12.290204949096017,
+    "max_util": 0.47474811005932044,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 4,
+    "protocol": "load_aware",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.70041039041809,
+    "avg_hops": 12.293582481368421,
+    "max_util": 0.47474811005932044,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 4,
+    "protocol": "srv6",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.69946431441179,
+    "avg_hops": 12.290204949096017,
+    "max_util": 0.47474811005932044,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 4,
+    "protocol": "hierls",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 74.7828970926087,
+    "avg_hops": 22.653106873162017,
+    "max_util": 0.7690658581037323,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 4,
+    "protocol": "geogrid",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 60.2558152710523,
+    "avg_hops": 17.62349929129242,
+    "max_util": 0.478067694631917,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  },
+  {
+    "rep": 4,
+    "protocol": "cgr_lite",
+    "delivery_ratio": 1.0,
+    "latency_ms_mean": 38.69946431441179,
+    "avg_hops": 12.290204949096017,
+    "max_util": 0.47474811005932044,
+    "loss_prob_mean": 0.0,
+    "throughput_gbps_mean": 800.0
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "experiment": "iw",
+  "variant": "tcp_iw32",
+  "protocol": "tcp",
+  "gaps": "none",
+  "buffer_ms": 10.0,
+  "offered_rate_gbps": null,
+  "init_cwnd_packets": 32,
+  "unique_sent": 4666,
+  "delivered": 4666,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.0369453044375645,
+  "queue_drops": 150,
+  "goodput_gbps": 0.0223968,
+  "latency_ms_p50": 18.693360290636175,
+  "latency_ms_p95": 33.87868142321107,
+  "latency_ms_p99": 82.08972682163756,
+  "latency_ms_max": 134.13090371554773,
+  "timeouts": 0,
+  "recoveries": 3,
+  "sent_packets_total": 4845,
+  "wall_time_s": 0.4156883139949059
+}

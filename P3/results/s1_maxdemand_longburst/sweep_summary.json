@@ -1,0 +1,49 @@
+{
+  "slice_id": "s1_flow-0-1",
+  "protocol": "sp",
+  "od": {
+    "src_k": 0,
+    "dst_k": 1,
+    "demand_gbps": 6.123020757882384,
+    "src_gs_index": 2,
+    "dst_gs_index": 5
+  },
+  "path_len_hops": 7,
+  "bottleneck": {
+    "link_id": 6345,
+    "kind": "gs",
+    "util_mean": 0.1751824274975578,
+    "cap_eff_mean_gbps": 80.0,
+    "bg_mean_gbps": 14.014594199804625,
+    "residual_mean_gbps": 65.98540580019537
+  },
+  "probe": {
+    "start_s": 0.0,
+    "duration_s": 0.06,
+    "packet_bytes": 1200,
+    "rates_gbps": [
+      86.166
+    ],
+    "fractions": null,
+    "probe_epoch_min_residual_gbps": 57.44430161023722,
+    "clean_control": false
+  },
+  "window_s": 600.0,
+  "rows": [
+    {
+      "offered_gbps": 86.166,
+      "delivery_ratio": 0.6972228514979444,
+      "loss_ratio": 0.30277714850205556,
+      "queue_drop_ratio": 0.30277714850205556,
+      "goodput_gbps": 60.07696,
+      "latency_ms_mean": 20.187784369171617,
+      "latency_ms_p50": 20.247626370939617,
+      "latency_ms_p95": 20.845545422061026,
+      "latency_ms_p99": 20.845609653288165,
+      "wall_time_s": 14.709054558003118,
+      "rate_fraction": 1.499992124277898,
+      "probe_epoch_min_residual_gbps": 57.44430161023722
+    }
+  ],
+  "wall_time_s": 14.724
+}

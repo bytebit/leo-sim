@@ -1,0 +1,31 @@
+{
+  "dataset": "s6_full_10min.isl_contacts.csv",
+  "od": {
+    "src_k": 13,
+    "dst_k": 17
+  },
+  "gap": [
+    370.0,
+    405.0
+  ],
+  "p1_edge": 17579,
+  "gap_epoch": 6,
+  "r_gap_gbps": 80.0,
+  "cap_scale": 0.000625,
+  "flow_start_s": 369.5,
+  "flow_end_s": 371.5,
+  "window_s": 407.5,
+  "outages": [
+    {
+      "link_id": 35159,
+      "start_s": 370.0,
+      "end_s": 405.0,
+      "p1_edge": 17579
+    }
+  ],
+  "epoch_T_s": 60.0,
+  "n_sats": 10532,
+  "n_edges": 20550,
+  "path_hops": 12,
+  "path_prop_delay_ms": 19.184754316755676
+}

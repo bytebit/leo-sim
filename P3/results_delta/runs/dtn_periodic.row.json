@@ -1,0 +1,23 @@
+{
+  "experiment": "periodic",
+  "variant": "dtn_periodic",
+  "protocol": "dtn",
+  "gaps": "0.3-0.55;0.9-1.15;1.5-1.75",
+  "buffer_ms": 1000.0,
+  "offered_rate_gbps": 0.05744430161023722,
+  "init_cwnd_packets": 10,
+  "unique_sent": 11968,
+  "delivered": 11968,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.0,
+  "queue_drops": 0,
+  "goodput_gbps": 0.0574464,
+  "latency_ms_p50": 768.3053799885936,
+  "latency_ms_p95": 768.3053799888897,
+  "latency_ms_p99": 768.305379988916,
+  "latency_ms_max": 768.3053799889226,
+  "timeouts": 0,
+  "recoveries": 0,
+  "sent_packets_total": 11968,
+  "wall_time_s": 0.4399456140017719
+}

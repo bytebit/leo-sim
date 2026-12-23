@@ -1,0 +1,19 @@
+{
+  "slice": "s1_headroom",
+  "variant": "cbr_1.00",
+  "config": {
+    "protocol": "cbr",
+    "rate_factor": 1.0
+  },
+  "slice_info": {
+    "strategy": "max_headroom",
+    "active_s": 3.0,
+    "window_s": 5.0,
+    "cap_scale": 0.0005
+  },
+  "cap_scale": 0.0005,
+  "r_epoch_scaled_gbps": 0.03258530742930029,
+  "extra": {
+    "kind": "cbr"
+  }
+}

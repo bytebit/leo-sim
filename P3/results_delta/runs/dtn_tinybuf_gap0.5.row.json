@@ -1,0 +1,23 @@
+{
+  "experiment": "dtn_controls",
+  "variant": "dtn_tinybuf_gap0.5",
+  "protocol": "dtn",
+  "gaps": "0.5-1",
+  "buffer_ms": 10.0,
+  "offered_rate_gbps": 0.05744430161023722,
+  "init_cwnd_packets": 10,
+  "unique_sent": 11968,
+  "delivered": 9059,
+  "delivery_ratio": 0.7569351604278075,
+  "retransmission_ratio": 0.0,
+  "queue_drops": 2909,
+  "goodput_gbps": 0.0434832,
+  "latency_ms_p50": 32.510444322767725,
+  "latency_ms_p95": 32.510444322991994,
+  "latency_ms_p99": 32.510444323011754,
+  "latency_ms_max": 518.6578813562444,
+  "timeouts": 0,
+  "recoveries": 0,
+  "sent_packets_total": 11968,
+  "wall_time_s": 0.4167176160044619
+}

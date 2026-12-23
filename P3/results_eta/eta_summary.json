@@ -1,0 +1,160 @@
+{
+  "n_events": 18,
+  "n_rows": 54,
+  "by_protocol": [
+    {
+      "protocol": "tcp",
+      "n": 18,
+      "delivery_mean": 0.985978835978836,
+      "delivery_ci_lo": 0.9698412698412697,
+      "delivery_ci_hi": 1.0,
+      "goodput_mean": 0.0038221333333333333,
+      "goodput_ci_lo": 0.0029255733333333335,
+      "goodput_ci_hi": 0.004820833333333333,
+      "retrans_mean": 0.3440244929705673,
+      "timeouts_mean": 15.38888888888889,
+      "latency_p50_median": 14968.697296493927,
+      "latency_p95_median": 26879.53049302812,
+      "latency_shift_mean": -10534.497112972229,
+      "delivery_lt_1_frac": 0.16666666666666666,
+      "timeout_frac": 1.0
+    },
+    {
+      "protocol": "quic",
+      "n": 18,
+      "delivery_mean": 1.0,
+      "delivery_ci_lo": 1.0,
+      "delivery_ci_hi": 1.0,
+      "goodput_mean": 0.004032266666666666,
+      "goodput_ci_lo": 0.0030399733333333337,
+      "goodput_ci_hi": 0.005136853333333334,
+      "retrans_mean": 0.4230512130182407,
+      "timeouts_mean": 27.22222222222222,
+      "latency_p50_median": 24997.44546836772,
+      "latency_p95_median": 25346.372683418325,
+      "latency_shift_mean": -6373.997098181785,
+      "delivery_lt_1_frac": 0.0,
+      "timeout_frac": 1.0
+    },
+    {
+      "protocol": "dtn",
+      "n": 18,
+      "delivery_mean": 1.0,
+      "delivery_ci_lo": 1.0,
+      "delivery_ci_hi": 1.0,
+      "goodput_mean": 0.0500016,
+      "goodput_ci_lo": 0.0500016,
+      "goodput_ci_hi": 0.0500016,
+      "retrans_mean": 0.0,
+      "timeouts_mean": 0.0,
+      "latency_p50_median": 25046.73346756709,
+      "latency_p95_median": 25050.809421636466,
+      "latency_shift_mean": -19.726145757272107,
+      "delivery_lt_1_frac": 0.0,
+      "timeout_frac": 0.0
+    }
+  ],
+  "by_bucket": [
+    {
+      "bucket": "10-20s",
+      "protocol": "tcp",
+      "n": 6,
+      "delivery_mean": 1.0,
+      "goodput_mean": 0.004321599999999999,
+      "timeouts_mean": 10.5,
+      "latency_p50_median": 7502.310360010412
+    },
+    {
+      "bucket": "10-20s",
+      "protocol": "quic",
+      "n": 6,
+      "delivery_mean": 1.0,
+      "goodput_mean": 0.004804,
+      "timeouts_mean": 16.833333333333332,
+      "latency_p50_median": 7502.70809826236
+    },
+    {
+      "bucket": "10-20s",
+      "protocol": "dtn",
+      "n": 6,
+      "delivery_mean": 1.0,
+      "goodput_mean": 0.0500016,
+      "timeouts_mean": 0.0,
+      "latency_p50_median": 15029.467844473289
+    },
+    {
+      "bucket": "20-30s",
+      "protocol": "tcp",
+      "n": 6,
+      "delivery_mean": 0.9579365079365078,
+      "goodput_mean": 0.0030728,
+      "timeouts_mean": 15.166666666666666,
+      "latency_p50_median": 12522.653823755036
+    },
+    {
+      "bucket": "20-30s",
+      "protocol": "quic",
+      "n": 6,
+      "delivery_mean": 1.0,
+      "goodput_mean": 0.0032032000000000002,
+      "timeouts_mean": 27.166666666666668,
+      "latency_p50_median": 25009.23132812566
+    },
+    {
+      "bucket": "20-30s",
+      "protocol": "dtn",
+      "n": 6,
+      "delivery_mean": 1.0,
+      "goodput_mean": 0.0500016,
+      "timeouts_mean": 0.0,
+      "latency_p50_median": 25046.73346756709
+    },
+    {
+      "bucket": "30-36s",
+      "protocol": "tcp",
+      "n": 6,
+      "delivery_mean": 1.0,
+      "goodput_mean": 0.004072,
+      "timeouts_mean": 20.5,
+      "latency_p50_median": 34978.57227723455
+    },
+    {
+      "bucket": "30-36s",
+      "protocol": "quic",
+      "n": 6,
+      "delivery_mean": 1.0,
+      "goodput_mean": 0.0040896,
+      "timeouts_mean": 37.666666666666664,
+      "latency_p50_median": 34979.41741391126
+    },
+    {
+      "bucket": "30-36s",
+      "protocol": "dtn",
+      "n": 6,
+      "delivery_mean": 1.0,
+      "goodput_mean": 0.0500016,
+      "timeouts_mean": 0.0,
+      "latency_p50_median": 34933.34260872431
+    }
+  ],
+  "gap_durations": [
+    15.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0,
+    15.0,
+    25.0,
+    25.0,
+    25.0,
+    25.0,
+    25.0,
+    25.0,
+    35.0,
+    35.0,
+    35.0,
+    35.0,
+    35.0,
+    35.0
+  ]
+}

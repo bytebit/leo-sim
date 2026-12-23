@@ -1,0 +1,30 @@
+{
+  "slice": "s1_headroom",
+  "variant": "tcp_nodelack",
+  "protocol": "tcp",
+  "scheduler": "round_robin",
+  "n_paths": 1,
+  "offered_gbps": null,
+  "unique_sent": 3152,
+  "delivered": 3152,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.09451307095662166,
+  "queue_drops": 308,
+  "goodput_gbps": 0.0100864,
+  "latency_ms_p50": 62.12100825934863,
+  "latency_ms_p95": 210.7110187035952,
+  "latency_ms_p99": 212.37286363491822,
+  "timeouts": 0,
+  "recoveries": 3,
+  "loss_events": 329,
+  "avg_cwnd_packets_sum": 239.64427828723913,
+  "max_cwnd_packets_sum": 744.0,
+  "sent_packets_total": 3481,
+  "path_sent": [
+    3152
+  ],
+  "wall_time_s": 1.6963433010023437,
+  "r_epoch_scaled_gbps": 0.03258530742930029,
+  "active_s": 3.0,
+  "cap_scale": 0.0005
+}

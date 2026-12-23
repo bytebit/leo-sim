@@ -1,0 +1,22 @@
+{
+  "experiment": "outage",
+  "variant": "cbr_gap0.25",
+  "protocol": "cbr",
+  "gap_s": 0.25,
+  "gap_start_s": 0.5,
+  "buffer_ms": 10.0,
+  "offered_rate_gbps": 0.05744430161023722,
+  "unique_sent": 11968,
+  "delivered": 10555,
+  "delivery_ratio": 0.8819351604278075,
+  "retransmission_ratio": 0.0,
+  "queue_drops": 1413,
+  "goodput_gbps": 0.050664,
+  "latency_ms_p50": 32.51957660270421,
+  "latency_ms_p95": 32.51957660296518,
+  "latency_ms_p99": 32.51957660298843,
+  "timeouts": 0,
+  "recoveries": 0,
+  "sent_packets_total": 11968,
+  "wall_time_s": 0.2987776189984288
+}

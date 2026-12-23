@@ -1,0 +1,24 @@
+{
+  "experiment": "fairness",
+  "variant": "2mpquic_rr",
+  "flows": "mpquic+mpquic",
+  "n_flows": 2,
+  "flow_goodputs_gbps": [
+    0.0499584,
+    0.0361856
+  ],
+  "jain": 0.9750751528352353,
+  "total_goodput_gbps": 0.086144,
+  "flow_delivery_ratios": [
+    1.0,
+    1.0
+  ],
+  "flow_retransmission_ratios": [
+    0.03593923675435346,
+    0.048628638734645804
+  ],
+  "total_timeouts": 0,
+  "total_recoveries": 7,
+  "latency_ms_p95_max": 43.11581644404583,
+  "wall_time_s": 4.415601097000035
+}

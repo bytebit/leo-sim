@@ -1,0 +1,170 @@
+scenario_id: s4_50k
+epoch_utc: '2026-12-21T06:00:00Z'
+duration_s: 600
+contact_step_s: 30
+terminals:
+  count: 4
+constellation:
+  source: walker
+  j2: true
+  shells:
+  - id: sh00
+    altitude_km: 500.0
+    inclination_deg: 53.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh01
+    altitude_km: 536.8
+    inclination_deg: 70.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh02
+    altitude_km: 573.7
+    inclination_deg: 97.6
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh03
+    altitude_km: 610.5
+    inclination_deg: 53.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh04
+    altitude_km: 647.4
+    inclination_deg: 70.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh05
+    altitude_km: 684.2
+    inclination_deg: 97.6
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh06
+    altitude_km: 721.1
+    inclination_deg: 53.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh07
+    altitude_km: 757.9
+    inclination_deg: 70.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh08
+    altitude_km: 794.7
+    inclination_deg: 97.6
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh09
+    altitude_km: 831.6
+    inclination_deg: 53.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh10
+    altitude_km: 868.4
+    inclination_deg: 70.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh11
+    altitude_km: 905.3
+    inclination_deg: 97.6
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh12
+    altitude_km: 942.1
+    inclination_deg: 53.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh13
+    altitude_km: 978.9
+    inclination_deg: 70.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh14
+    altitude_km: 1015.8
+    inclination_deg: 97.6
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh15
+    altitude_km: 1052.6
+    inclination_deg: 53.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh16
+    altitude_km: 1089.5
+    inclination_deg: 70.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh17
+    altitude_km: 1126.3
+    inclination_deg: 97.6
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh18
+    altitude_km: 1163.2
+    inclination_deg: 53.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+  - id: sh19
+    altitude_km: 1200.0
+    inclination_deg: 70.0
+    planes: 25
+    sats_per_plane: 100
+    phasing: 1
+    walker_type: delta
+isl:
+  max_range_km: 5400.0
+  atmosphere_clearance_km: 100.0
+  max_tracking_rate_deg_s: 1.0
+  acquisition_s: 5.0
+  release_s: 1.0
+  handover_mode: make_before_break
+  rate_profile:
+  - max_range_km: 3000.0
+    gbps: 200.0
+  - max_range_km: 5400.0
+    gbps: 100.0
+ground_stations:
+  count: 300
+  placement: fibonacci
+  phase_deg: 15.0
+  elevation_mask_deg: 10.0
+  antennas_per_station: 4
+  feeder_capacity_gbps: 20.0
+  link_policy: top_elevation

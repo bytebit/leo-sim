@@ -1,0 +1,98 @@
+[
+  {
+    "experiment": "fairness",
+    "variant": "2tcp",
+    "flows": "tcp+tcp",
+    "n_flows": 2,
+    "flow_goodputs_gbps": [
+      0.0131648,
+      0.0195904
+    ],
+    "jain": 0.9629432312548295,
+    "total_goodput_gbps": 0.0327552,
+    "flow_delivery_ratios": [
+      1.0,
+      1.0
+    ],
+    "flow_retransmission_ratios": [
+      0.06796556411418214,
+      0.0368156073001888
+    ],
+    "total_timeouts": 0,
+    "total_recoveries": 5,
+    "latency_ms_p95_max": 71.33565752871552,
+    "wall_time_s": 0.2447665159997996
+  },
+  {
+    "experiment": "fairness",
+    "variant": "2quic",
+    "flows": "quic+quic",
+    "n_flows": 2,
+    "flow_goodputs_gbps": [
+      0.0327616,
+      0.0190656
+    ],
+    "jain": 0.9347237384203623,
+    "total_goodput_gbps": 0.051827200000000004,
+    "flow_delivery_ratios": [
+      1.0,
+      1.0
+    ],
+    "flow_retransmission_ratios": [
+      0.018408437200383508,
+      0.03058900097624471
+    ],
+    "total_timeouts": 0,
+    "total_recoveries": 3,
+    "latency_ms_p95_max": 33.71156301928063,
+    "wall_time_s": 1.7394952709983045
+  },
+  {
+    "experiment": "fairness",
+    "variant": "tcp_quic",
+    "flows": "tcp+quic",
+    "n_flows": 2,
+    "flow_goodputs_gbps": [
+      0.0125312,
+      0.0209344
+    ],
+    "jain": 0.9406886161724134,
+    "total_goodput_gbps": 0.0334656,
+    "flow_delivery_ratios": [
+      1.0,
+      1.0
+    ],
+    "flow_retransmission_ratios": [
+      0.08376228357510529,
+      0.01889622075584883
+    ],
+    "total_timeouts": 0,
+    "total_recoveries": 5,
+    "latency_ms_p95_max": 76.01497283876701,
+    "wall_time_s": 0.7860193040032755
+  },
+  {
+    "experiment": "fairness",
+    "variant": "2mpquic_rr",
+    "flows": "mpquic+mpquic",
+    "n_flows": 2,
+    "flow_goodputs_gbps": [
+      0.0499584,
+      0.0361856
+    ],
+    "jain": 0.9750751528352353,
+    "total_goodput_gbps": 0.086144,
+    "flow_delivery_ratios": [
+      1.0,
+      1.0
+    ],
+    "flow_retransmission_ratios": [
+      0.03593923675435346,
+      0.048628638734645804
+    ],
+    "total_timeouts": 0,
+    "total_recoveries": 7,
+    "latency_ms_p95_max": 43.11581644404583,
+    "wall_time_s": 4.415601097000035
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "protocol": "srv6",
+  "scenario_id": "s4_50k_flow",
+  "n_sats": 50000,
+  "active_gs": 30,
+  "n_flows": 10000,
+  "od_pairs": 870,
+  "total_demand_gbps": 1919.9999999999975,
+  "avg_hops": 33.506668998016046,
+  "fallback_fraction": 0.0,
+  "avg_sr_header_bytes": 584.1067039682557,
+  "latency_ms_mean": 79.28703858539458,
+  "latency_ms_p95_step_mean": 159.31100307589261,
+  "loss_prob_mean": 0.789502340196464,
+  "delivery_ratio": 0.21049765980353596,
+  "throughput_gbps_mean": 404.1555068227895,
+  "max_util": 3.77258841370788,
+  "avg_util": 0.001608053734146997,
+  "peak_queue_mb": 12902.994491900945,
+  "compute_time_s": 14.409791328998836,
+  "routing_epochs": 5,
+  "state_summary": {
+    "per_source_dijkstra": true,
+    "header_model": "40B IPv6 + 8B SRH + 16B per segment"
+  },
+  "notes": "source-routed SRv6-style paths over SP; header bytes counted, flow-level path same as SP"
+}

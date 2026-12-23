@@ -1,0 +1,27 @@
+{
+  "protocol": "load_aware",
+  "scenario_id": "s5_100k_flow",
+  "n_sats": 100000,
+  "active_gs": 20,
+  "n_flows": 10000,
+  "od_pairs": 380,
+  "total_demand_gbps": 1280.0000000000002,
+  "avg_hops": 47.59639447496574,
+  "fallback_fraction": 0.0,
+  "avg_sr_header_bytes": 0.0,
+  "latency_ms_mean": 97.43279563915522,
+  "latency_ms_p95_step_mean": 182.77354519626675,
+  "loss_prob_mean": 0.8073497510000209,
+  "delivery_ratio": 0.19265024899997907,
+  "throughput_gbps_mean": 246.59231871997352,
+  "max_util": 3.046838278783531,
+  "avg_util": 0.0007615009883403944,
+  "peak_queue_mb": 8806.070073354878,
+  "compute_time_s": 20.58664583299833,
+  "routing_epochs": 5,
+  "state_summary": {
+    "per_source_dijkstra": true,
+    "cost": "delay + congestion_penalty(prev epoch utilisation^2)"
+  },
+  "notes": "congestion-aware Dijkstra; max_hops=111"
+}

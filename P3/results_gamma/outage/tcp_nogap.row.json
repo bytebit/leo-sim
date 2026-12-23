@@ -1,0 +1,22 @@
+{
+  "experiment": "outage",
+  "variant": "tcp_nogap",
+  "protocol": "tcp",
+  "gap_s": 0.0,
+  "gap_start_s": 0.5,
+  "buffer_ms": 10.0,
+  "offered_rate_gbps": 0.05744430161023722,
+  "unique_sent": 7679,
+  "delivered": 7679,
+  "delivery_ratio": 1.0,
+  "retransmission_ratio": 0.032749716588991055,
+  "queue_drops": 191,
+  "goodput_gbps": 0.0368592,
+  "latency_ms_p50": 18.86047869456653,
+  "latency_ms_p95": 32.86336916976503,
+  "latency_ms_p99": 83.08371645134031,
+  "timeouts": 0,
+  "recoveries": 2,
+  "sent_packets_total": 7939,
+  "wall_time_s": 0.5049014979995263
+}

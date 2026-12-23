@@ -1,0 +1,34 @@
+{
+  "snapshot_id": "starlink_full_20261221",
+  "source_url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle",
+  "source": "CelesTrak GP/TLE (GROUP=starlink), complete TLE catalogue",
+  "retrieved_at_utc": "2026-12-21T16:24:00Z",
+  "retrieval_note": "Full CelesTrak GROUP=starlink TLE downloaded by the author (28,596 lines / 10,532 records; no 1 MB truncation). SATCAT active-status filter applied: OPS_STATUS_CODE in {+,P,B,S,X}, DECAY_DATE empty. All 10,532 TLE records pass; SATCAT lists 11,137 active Starlink payloads, of which 605 (6-digit catalog numbers) have no TLE-format GP data per CelesTrak 2026 note.",
+  "raw_file": "starlink_active.tle",
+  "raw_sha256": "770ce25c1f8fd67f65c462e0fd53481571835253effa60969d9b8c9280afe4f2",
+  "source_tle_file": "starlink.tle",
+  "source_tle_sha256": "4384287be46f31e3569edee3a2a37309db79546e1fd1dbd8d580461cff7b41bc",
+  "satcat_file": "satcat_starlink.csv",
+  "satcat_sha256": "7adcacc9e5110ef443fecc9ed7444d3d407884a07808003b5b95a88d0c7c0519",
+  "n_records": 10532,
+  "n_duplicates_removed": 0,
+  "tle_epoch_min_utc": "2026-12-14T12:51:04.654656+00:00",
+  "tle_epoch_max_utc": "2026-12-21T08:17:55.387680+00:00",
+  "satcat": {
+    "n_active_payloads": 11137,
+    "n_active_without_tle": 605
+  },
+  "filters": {
+    "group": "starlink",
+    "valid_checksum": true,
+    "dedupe_by": "NORAD ID",
+    "operational_status_codes": [
+      "+",
+      "P",
+      "B",
+      "S",
+      "X"
+    ],
+    "decay_date_empty": true
+  }
+}

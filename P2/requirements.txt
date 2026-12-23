@@ -1,0 +1,7 @@
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.8
+PyYAML>=6.0
+sgp4>=2.23
+pytest>=8.0
+# P1 code is imported from ../P1 (see leo_p2/p1bridge.py); no packaging/install needed.

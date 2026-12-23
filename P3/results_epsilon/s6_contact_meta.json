@@ -1,0 +1,30 @@
+{
+  "od": {
+    "src_k": 12,
+    "dst_k": 13
+  },
+  "gap": [
+    530.0,
+    555.0
+  ],
+  "p1_edge": 4471,
+  "gap_epoch": 8,
+  "r_gap_gbps": 75.04007368600023,
+  "cap_scale": 0.0006663106463517266,
+  "flow_start_s": 529.5,
+  "flow_end_s": 531.5,
+  "window_s": 557.5,
+  "outages": [
+    {
+      "link_id": 8942,
+      "start_s": 530.0,
+      "end_s": 555.0,
+      "p1_edge": 4471
+    }
+  ],
+  "epoch_T_s": 60.0,
+  "n_sats": 5952,
+  "n_edges": 11656,
+  "path_hops": 36,
+  "path_prop_delay_ms": 63.45415896244979
+}

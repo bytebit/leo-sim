@@ -1,0 +1,38 @@
+scenario_id: s6_tle_starlink_full
+epoch_utc: '2026-12-21T12:00:00Z'
+duration_s: 600
+contact_step_s: 10
+terminals:
+  count: 4
+constellation:
+  source: tle
+  tle_snapshot: data/tle/starlink_full_20261221/manifest.json
+  epoch_utc: '2026-12-21T12:00:00Z'
+  max_sats: 20000
+  name_prefix: STARLINK
+  leo_only: true
+  k_candidates: 8
+  candidate_sample_times_s:
+  - 0.0
+  - 300.0
+  - 600.0
+isl:
+  max_range_km: 5400.0
+  atmosphere_clearance_km: 100.0
+  max_tracking_rate_deg_s: 2.0
+  acquisition_s: 5.0
+  release_s: 1.0
+  handover_mode: make_before_break
+  rate_profile:
+  - max_range_km: 3000.0
+    gbps: 200.0
+  - max_range_km: 5400.0
+    gbps: 100.0
+ground_stations:
+  count: 50
+  placement: fibonacci
+  phase_deg: 15.0
+  elevation_mask_deg: 10.0
+  antennas_per_station: 4
+  feeder_capacity_gbps: 20.0
+  link_policy: top_elevation
