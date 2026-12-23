@@ -155,7 +155,7 @@ LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段
 |---|---|
 | [`learn/`](learn/README.md) | 初学者学习区（中文）：9 章正文、9 个 Lab、术语表——刚接触 LEO 从这里开始 |
 | [`用户手册.md`](用户手册.md) | 全系统使用手册：环境、P1/P2/P3 用法、参数、结果字段、FAQ、扩展指南 |
-| [`P3/docs/`](P3/docs/) | 十份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md)、[`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md)、[`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md)、[`P3_iota_阶段报告.md`](P3/docs/P3_iota_阶段报告.md) |
+| [`P3/docs/`](P3/docs/) | 九份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md)、[`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md)、[`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md)、[`P3_iota_阶段报告.md`](P3/docs/P3_iota_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md)、[`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md)、[`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
 | [`LEO仿真系统设计目标与用户需求_调研.md`](LEO仿真系统设计目标与用户需求_调研.md) | 文献与标准调研：6 类用户、12 条设计目标 G1–G12、与 Hypatia / StarryNet / xeoverse / RHONE / LEOCraft / StarPerf 的能力矩阵、差距分析（20 条出处） |
 | `P1/README.md`、`P2/README.md`、`P3/README.md` | 各层 README，含命令与结果摘要 |
