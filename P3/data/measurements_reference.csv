@@ -1,0 +1,15 @@
+source,year,venue,cohort,metric,statistic,value_low,value_high,unit,url,note
+WetLinks,2024,TMA,Osnabrueck (DE),downlink_throughput,median,215.8,215.8,Mbps,https://arxiv.org/abs/2402.16448,stationary dish; 6.5 months; ~80k samples; user terminal downlink (not modelled in K3)
+WetLinks,2024,TMA,Osnabrueck (DE),uplink_throughput,median,14.9,14.9,Mbps,https://arxiv.org/abs/2402.16448,user terminal uplink
+WetLinks,2024,TMA,Osnabrueck (DE),rtt,mean,61.52,61.52,ms,https://arxiv.org/abs/2402.16448,overall RTT (bent-pipe + PoP/backbone), 1 s ping interval
+WetLinks,2024,TMA,Osnabrueck (DE),rtt_bent_pipe,mean,31.08,31.08,ms,https://arxiv.org/abs/2402.16448,RTT to PoP (bent-pipe only); most variance comes from this segment
+WetLinks,2024,TMA,Enschede (NL),downlink_throughput,median,240.5,240.5,Mbps,https://arxiv.org/abs/2402.16448,stationary dish
+WetLinks,2024,TMA,Enschede (NL),uplink_throughput,median,16.2,16.2,Mbps,https://arxiv.org/abs/2402.16448,stationary dish
+WetLinks,2024,TMA,Enschede (NL),rtt,mean,63.53,63.53,ms,https://arxiv.org/abs/2402.16448,overall RTT (bent-pipe + PoP/backbone)
+WetLinks,2024,TMA,Enschede (NL),rtt_bent_pipe,mean,34.56,34.56,ms,https://arxiv.org/abs/2402.16448,RTT to PoP (bent-pipe only)
+Mohan et al.,2024,WWW,global,latency,median,50.0,50.0,ms,https://dl.acm.org/doi/10.1145/3589334.3645328,reported as 50 +/- 16.28 ms; idle RTT 40 ms
+Mohan et al.,2024,WWW,global,latency_bent_pipe,range,35.0,50.0,ms,https://dl.acm.org/doi/10.1145/3589334.3645328,bent-pipe latency range; >100 ms outliers
+Mohan et al.,2024,WWW,global,latency,std,16.28,16.28,ms,https://dl.acm.org/doi/10.1145/3589334.3645328,std dev around the 50 ms median
+Bulo et al.,2024,ICC,29 countries (crowdsourced starlinkstatus.space),rtt,median,40.0,50.0,ms,https://ieeexplore.ieee.org/document/10622394,~1.7M measurements from 309 users
+Bulo et al.,2024,ICC,29 countries (crowdsourced starlinkstatus.space),downlink_throughput,median,100.0,200.0,Mbps,https://ieeexplore.ieee.org/document/10622394,user terminal downlink
+Bulo et al.,2024,ICC,29 countries (crowdsourced starlinkstatus.space),uplink_throughput,median,10.0,20.0,Mbps,https://ieeexplore.ieee.org/document/10622394,user terminal uplink

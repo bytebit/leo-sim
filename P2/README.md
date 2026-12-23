@@ -6,6 +6,8 @@
 P2-alpha 把 P1 的轨道/拓扑底座接到“网络层”：在组合的“卫星 + 活跃地面站”图上，以流级流体队列运行多路由周期仿真，支持 5 个路由基线、故障注入与多场景对比。**这是 P2 的第一增量，不是 P2 全部**；与完整 P2 计划的差距见第 6 节。
 
 > **P2-beta（2026-12-22 增量）**：共享 GS 容量、容量感知 IPF OD 矩阵、LoadAware 阻尼、CGR-lite、整星故障已实现；beta 结果和边界见 `docs/P2_beta_阶段报告.md`，运行产物在 `results_beta/`；alpha 结果保留在 `results/`。
+>
+> **2026-12-23 增量（面向运营商优先补齐）**：① 路由周期可降到 15 s（`--routing-epoch 15`，亚 epoch 重算，`results_beta/subepoch/`）；④ 新增 `ecmp` / `ecmp_hop` 多路径插件（`RoutingSolution.splits`，按下一跳等概率分流，`results_beta/ecmp/`）。链路预算（P1 `link_budget.py`）与实测校准（P3 `results_calibration/`）见各自 README/报告。
 
 ---
 
@@ -14,7 +16,7 @@ P2-alpha 把 P1 的轨道/拓扑底座接到“网络层”：在组合的“卫
 ```bash
 cd P2
 pip install --break-system-packages -r requirements.txt   # 复用 P1 环境 + pandas/numpy/matplotlib/sgp4/pytest
-python3 -m pytest -q                                     # 9 个测试（含 beta 增量、示例协议 hop_count、IGP 参照 rip_like/ospf_like）
+python3 -m pytest -q                                     # 10 个测试（含 beta 增量、示例协议 hop_count、IGP 参照 rip_like/ospf_like、ECMP 分流）
 
 # 单场景、单协议
 python3 -m leo_p2.cli run --config configs/s4_50k_flow.yaml --protocol sp --outdir results/s4_50k/sp
@@ -63,7 +65,7 @@ P2/
 │   ├── s5_100k_flow.yaml       # S5 100,000 星 / 20 活跃 GS / 10,000 流 / 600 s（压力包络）
 │   ├── s6_tle_flow.yaml        # S6 真实 TLE 5,952 星 / 30 活跃 GS / 2,000 流 / 600 s
 │   └── s4_50k_failure.yaml     # 同 S4 + 240–360 s 随机 20 条 ISL 中断
-├── tests/                      # 9 个 pytest（流量、图与路径、流级引擎、故障、beta 新增、示例 hop_count、IGP 参照）
+├── tests/                      # 10 个 pytest（流量、图与路径、流级引擎、故障、beta 新增、示例 hop_count、IGP 参照、ECMP 分流）
 ├── scripts/
 │   ├── aggregate_p2.py         # 汇总 + 图 + HTML 看板
 │   └── run_p2_alpha.sh         # 一键复现 P2-alpha 结果
@@ -120,6 +122,8 @@ loss_e = overflow_e / (load_e · dt)          # 路径丢包 = 1 − Π(1 − lo
 | `hop_count`（示例） | 最少跳 + `1e-3·delay_ms` 平局打破（接入新协议的模板，见 `docs/如何仿真一个新的星间路由协议.md`） | S1 10.23 跳 / 41.93 ms；S5 42.0 跳 / 105.6 ms（delivery 0.181） |
 | `ospf_like`（参照） | OSPF 默认接口代价 `max(1, floor(ref/带宽))`，`ref=100 Gbps` → 所有活跃边 cost=1 → 退化成最少跳（无时延平局打破） | 不是控制面仿真：S1 10.23 跳 / 43.28 ms / max_util 1.024（同 `hop_count` 跳数、时延更高） |
 | `rip_like`（参照） | 纯跳数（RIP 度量）+ 15 跳上限**只计数**（超限 OD 的占比写入 `state_summary`） | 14/15 跳上限在 LEO 不可用：S1 10.5% / S5 84.9% / S6 49.7% 的需求超 15 跳；与 `ospf_like` 路径相同 |
+| `ecmp` | 按**时延**的最短路径多路径：每目的反向 Dijkstra 得距离，再从源按距离递减拓扑序把概率 1 等分到所有满足 `dist[v]+w=dist[u]` 的下一跳；`splits[(sk,dk)]` 给出边级分流比例，主路径仍写入 `paths` | 等代价时延平局才会分流。S1 380 个 OD 中 **0 个**存在时延并列 → 与 `sp` 完全相同（12.19 跳 / 38.28 ms），如实报告 |
+| `ecmp_hop` | 同上，但权重 = 跳数（1/边） | S1 380 个 OD 中 **88 个（23%）** 有多条等跳下一跳：10.23 跳 / 43.42 ms / max_util 1.007（比 `sp` 更平衡但时延更高） |
 
 **关于 RIP / OSPF 的对照**：二者是**控制面协议**（hello、LSA 泛洪、定时器、收敛、环路避免），本平台不模拟控制面；只看度量时，RIP = 最少跳 + 15 跳上限、OSPF 默认 cost = 参考带宽/带宽 → 在本仓库 100–200 Gbps 的 ISL 上恒为 1 → 两者都退化为**最少跳**（详见 `results_beta/igp_like/` 与 learn 第 5 章 §5.4 ⑦）。所以正式基线仍是 `sp/srv6/load_aware/hierls/geogrid/cgr_lite`，rip_like / ospf_like 只作“经典 IGP 度量”的参照行。
 
@@ -183,7 +187,33 @@ loss_e = overflow_e / (load_e · dt)          # 路径丢包 = 1 − Π(1 − lo
 | S4 50k / 300–500 GS / 10k 流 / 600 s | **部分达成** | 50k 全量流级、10k 流、600 s 跑通；活跃 GS=30（非 300–500），见边界 |
 | S5 100k 压力 | 部分达成 | 100k × 10k 流 × 600 s 的 SP/LoadAware/HierLS 跑通；非全量 500 GS、非全协议 |
 | E1/E2 初版结果 | 部分 | S1/S4/S5/S6 对比已产出；E1 拓扑统计沿用 P1；系统敏感性扫描未做 |
-| 可复现/测试 | 完成（alpha） | 9 个 pytest；一键脚本；CSV/JSON/图 |
+| 可复现/测试 | 完成（alpha） | 10 个 pytest；一键脚本；CSV/JSON/图 |
+
+---
+
+### 5.1 2026-12-23 增量：ECMP 多路径与 15 s 亚 epoch
+
+**ECMP（`results_beta/ecmp/s1/`）**：`route_ecmp` 对每个目的做一次反向 Dijkstra，再从源按 `dist` 递减顺序把概率 `1` 对半（`1/k`）分给满足 `dist[v] + w = dist[u]` 的全部下一跳，结果写入 `RoutingSolution.splits[(sk,dk)] = {eid: share}`；`flow_engine` 计算边负载时按 `share × 需求` 累加（不再是整条路径叠加），`paths` 保留主路径供下游使用。S1（380 个 OD）：
+
+| 协议 | 平均跳数 | 平均时延 ms | max_util | 有多下一跳的 OD |
+|---|---:|---:|---:|---:|
+| `sp` | 12.19 | 38.28 | 0.443 | — |
+| `hop_count` | 10.23 | 41.93 | 0.503 | — |
+| `ecmp`（时延权） | 12.19 | 38.28 | 0.443 | **0 / 380**（无时延并列 → 退化为 SP） |
+| `ecmp_hop`（跳数权） | 10.23 | 43.42 | 1.007 | **88 / 380（23%）** |
+
+结论：本仓库的 ISL 时延由几何唯一决定，连续值几乎不会并列，**按最短路权重的 ECMP 在 LEO 基本不分流**；等跳 ECMP 才会分流（23% 的 OD），代价是时延上升（41.9→43.4 ms）且流量被摊到更多边上（max_util 1.007）。若要在运营商场景看到真正的多路径收益，需要配合“显式多路径 + 拥塞感知权重”（LoadAware 的 `splits` 版本），这是下一步。
+
+**亚 epoch 重算（`results_beta/subepoch/`，`--routing-epoch 15`）**：
+
+| 切片 | 周期 | 路由 epoch 数 | 平均跳数 | 平均时延 ms | max_util | 计算耗时 s |
+|---|---:|---:|---:|---:|---:|---:|
+| S1 1,584 星 / 380 OD | 60 s（`results/s1_compare`） | 10 | 12.01 | 37.54 | 0.469 | 0.74 |
+| S1 同上 | 15 s（`s1_epoch15`，6 协议） | 40 | 12.24 | 38.26 | 0.443 | 1.99 |
+| S6 真实 TLE 10,532 星 / 120 s 窗 / 870 OD | 60 s（`s6_120_epoch60`） | 2 | 27.45 | 40.58 | 0.393 | 11.25 |
+| S6 同上 | 15 s（`s6_120_epoch15`） | 8 | 27.63 | 40.63 | 0.430 | 15.47 |
+
+结论：15 s 周期下指标几乎不变（S1 时延 +0.7 ms，S6 +0.05 ms），代价是路由计算量 ×4（S1 0.74→1.99 s、S6 11.25→15.47 s）。这说明 LEO 拓扑在 15 s 尺度上“变化有限”，若做星上周期性重路由/切星，开销主要来自控制面而非路径质量；`cgr_lite` 在 S6 15 s 下 27.68 跳 / 40.67 ms / 18.94 s，与 SP 接近。复现：`python3 -m leo_p2.cli compare --config configs/s1_flow.yaml --routing-epoch 15 --protocols sp,load_aware,hierls,geogrid,cgr_lite,srv6 --outdir results_beta/subepoch/s1_epoch15`，再 `python3 scripts/aggregate_subepoch.py`；S6 用 `configs/s6_full_tle_flow.yaml` 加 `--duration 120`。
 
 ---
 

@@ -13,7 +13,7 @@ P1 的目标是把模拟器的“物理底座”做对：**轨道传播 → 真�
 ```bash
 cd P1
 pip install --break-system-packages -r requirements.txt   # 或使用你自己的虚拟环境
-python3 -m pytest -q                                     # 12 个测试
+python3 -m pytest -q                                     # 16 个测试
 bash scripts/run_p1.sh quick                             # 测试 + TLE 校验/分析（约 10 秒）
 bash scripts/run_p1.sh full                              # 全量复现（约 1–2 分钟，视机器而定）
 ```
@@ -65,6 +65,7 @@ P1/
 ├── leo_sim/
 │   ├── timeutil.py      # UTC/JD、GMST、ECI↔ECEF
 │   ├── geometry.py      # WGS-84、仰角/斜距、线段净空、ISL 角速率、速率档位
+│   ├── link_budget.py   # 参数化链路预算（FSPL/孔径增益/噪声/Shannon/硬件上限 → 距离-速率）
 │   ├── orbit.py         # Walker Delta/Star 生成 + J2 长期项传播
 │   ├── tle.py           # 真实 TLE 解析/过滤/快照；SGP4（Vallado sgp4 库）；参考向量校验
 │   ├── edges.py         # 4/3 终端 Walker 环形网格；真实 TLE 的 k-NN 几何网格与终端预算
@@ -82,7 +83,7 @@ P1/
 ├── data/tle/starlink_20261221/
 │   ├── starlink.tle             # 5,952 条真实 TLE（CelesTrak，2026-12-18～21 epoch）
 │   └── manifest.json            # 来源、抓取时间、哈希、条数、截断说明
-├── tests/                       # pytest：轨道、几何、Walker 边、TLE、拓扑
+├── tests/                       # pytest：轨道、几何、Walker 边、TLE、拓扑、链路预算
 ├── scripts/
 │   ├── run_p1.sh                # 一键复现
 │   └── make_p1_assets.py        # 聚合图与看板
@@ -118,6 +119,17 @@ P1/
 - ISL 可用判据：`距离 ≤ max_range_km`、`线段-地心最短距离 > R_E + 100 km`、`视线角速率 ≤ max_tracking_rate_deg_s`。
 - 接触区间：几何可用区间扣除 `acquisition_s = 5 s`；地面站按“每步最高仰角选 4 颗星”生成接触区间，不建模雨衰/日凌（P2 扩展）。
 
+### 参数化链路预算（`leo_sim/link_budget.py`，2026-12-23）
+
+此前 ISL 速率来自 `rate_for_range` 的两档实测档位（200 Gbps @ ≤1,000 km、100 Gbps @ ≤5,400 km）。`LinkBudget` 提供一个**可配置的物理公式链路**，把“速率”换成“距离-速率曲线”：
+
+- 输入：波长 1550 nm、发射功率 0.5 W、收发孔径 0.10 m、孔径效率 0.5、带宽 12.5 GHz、噪声系数 5 dB、实现余量 3 dB、硬件上限 200 Gbps（`isl.link_budget` 可逐项覆盖）。
+- 计算：`G = (πD/λ)²·η`（dB）、`FSPL = (4πd/λ)²`、`N = k·T·B·NF`、`SNR = P_tx·G_tx·G_rx / (L_FSPL·N)`，`C = min(hardware_cap, B·log2(1 + SNR/margin))`；`max_range_km(rate)` 反解。
+- 默认参数曲线：500 km → 191.4 Gbps、1,000 km → 166.4、2,000 km → 141.4、3,000 km → 126.8、4,000 km → 116.4、5,400 km → 105.6、6,000 km → 101.8、8,000 km → 91.5 Gbps；`max_range(100 Gbps) = 6,313 km`。
+- 启用：场景 YAML 的 `isl.rate_model: link_budget`（默认 `profile` 保持不变，已有结果数字不受影响）；`topology.py` 的四处取速率全部走 `_rates(range_km)`。
+- 测试：`tests/test_link_budget.py`（单调/上限、FSPL −20log10(d₂/d₁) 规律、`max_range` 自洽、孔径减半 2×6.02 dB 与 100 Gbps 射程 <0.7×、`rate_model: link_budget` 切换 s0_smoke 曲线）。
+- 说明：默认参数下 1,000 km 处 166 Gbps 低于 profile 的 200 Gbps 档、5,400 km 处 105.6 略高于 100 Gbps 档，而 5,400 km 以外 profile 为 0 但预算仍有 91.5 Gbps（8,000 km）；两者差异属“理想光学链路 vs 工程档位”，可并存做敏感性对比；激光链路雨衰/云衰、指向抖动、日凌未建模。
+
 ### 终端受限拓扑
 
 - **Walker 4 终端**：同面环（±1）+ 面间环（相邻面同槽位，每个卫星自然获得左右 2 个面间邻居）→ 每星 4 条边，无向边数 = `2 × 卫星数`。
@@ -143,7 +155,7 @@ P1/
 | 可视化 v0 | 完成 | `results/viz/index.html`、`results/viz_s6/`、`results/viz_s1/` |
 | 100k 单快照 ≥1/s | 通过（远超） | 均值 0.100 s → 约 10 次/秒（2 核 VM，无地面站边） |
 | 100k 接触区间 1 小时 ≤10 分钟 | 通过（远超） | 1 小时 / 30 s 步长：7.1 s；10 分钟 / 10 s 步长：5.3 s |
-| 单元测试/回归 | 通过 | `12 passed` |
+| 单元测试/回归 | 通过 | `16 passed`（含 4 项 `test_link_budget.py`） |
 
 ---
 

@@ -4,7 +4,7 @@
 
 真实 TLE 拓扑与接触区间（P1）→ 流级路由（P2，*K2*）→ 分组级切片，含 CBR / TCP-SACK / QUIC / MPQUIC / DTN 抽象（P3，*K3*），并附带本地 Web 控制台。
 
-> 研究原型 —— 2026 年 12 月，α–ι 增量。P1 12 项测试 · P2 9 项测试 · P3 38 项测试（全部通过）。
+> 研究原型 —— 2026 年 12 月，α–κ 增量。P1 16 项测试 · P2 10 项测试 · P3 38 项测试（全部通过）。
 
 [English](README.md) | **简体中文**
 
@@ -41,14 +41,16 @@
 
 ```
 P1/        轨道与拓扑内核：TLE/SGP4、Walker、终端受限 ISL、接触区间、
-           CLI + HTTP 查询 API + 静态看板                       （leo_sim，12 项测试）
+           CLI + HTTP 查询 API + 静态看板 + 参数化链路预算       （leo_sim，16 项测试）
 P2/        K2 流级引擎：6 种路由基线、流体队列、故障注入、
-           P2-beta（共享 GS 容量、IPF 流量、CGR-lite）          （leo_p2，9 项测试）
-P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 ι） + Web 控制台
+           P2-beta（共享 GS 容量、IPF 流量、CGR-lite）+ ECMP / 15 s 亚 epoch
+                                                              （leo_p2，10 项测试）
+P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 κ） + Web 控制台
            α（CBR）· β（TCP/QUIC/MPQUIC）· γ（中断/DTN/公平性）· δ（相位/参数）
            · ε/ζ（P1 接触间隙驱动，前缀与完整目录）
            · η（全目录间隙事件集成 + bootstrap 95% CI）· θ（ISTN 指标、L4 回放生成器）
            · ι（root 主机实测 L4 回放 vs K3；CUBIC/BBR 拥塞控制抽象）
+           · κ（对照 Starlink / WetLinks 实测校准；运营商优先边界）
                                                               （leo_p3，38 项测试）
 learn/    初学者学习区（中文）：10 章正文、11 个 Lab、约 170 词术语表
 P1/configs, P2/configs            场景 YAML（s0 smoke、s1 1.6k、s4 50k、s5 100k、s6 TLE 等）
@@ -72,8 +74,8 @@ git clone https://github.com/bytebit/leo-sim.git
 cd leo-sim
 python3 -m pip install -r P1/requirements.txt        # P2 使用同一组依赖
 
-(cd P1 && python3 -m pytest -q)                      # 12 passed
-(cd P2 && python3 -m pytest -q)                      # 9 passed
+(cd P1 && python3 -m pytest -q)                      # 16 passed
+(cd P2 && python3 -m pytest -q)                      # 10 passed
 (cd P3 && python3 -m pytest -q)                      # 38 passed
 ```
 
@@ -102,7 +104,7 @@ python3 -m leo_p3.webapp --port 8765   # 浏览器打开 http://127.0.0.1:8765/
 根目录的 [`Dockerfile`](Dockerfile)（`python:3.11-slim`）会安装 P1/P2 依赖、复制仓库，并在**构建时**跑一遍三层测试——构建成功即代表镜像可用：
 
 ```bash
-docker build -t leo-sim .                          # 约 2–3 分钟（pip 安装 + 59 项测试）
+docker build -t leo-sim .                          # 约 2–3 分钟（pip 安装 + 64 项测试）
 docker run --rm -it leo-sim                        # 进入容器的 /opt/leo-sim
 docker run --rm leo-sim bash -lc "cd P2 && python3 -m leo_p2.cli compare --config configs/s1_flow.yaml --outdir /tmp/s1_compare"
 docker run --rm -it -p 8765:8765 leo-sim python3 -m leo_p3.webapp --host 0.0.0.0 --port 8765
@@ -129,6 +131,7 @@ docker run --rm -it -p 8765:8765 leo-sim python3 -m leo_p3.webapp --host 0.0.0.0
 | **η** | 全目录接触间隙事件集成：按间隙长度分层 18 事件 × TCP/QUIC/DTN + bootstrap 95% CI | 54 | 约 3 分钟（分段） |
 | **θ** | ISTN 风格传输指标（进入每个传输汇总）+ L4 回放生成器（`tc/netem` + `ip netns` 脚本） | — | — |
 | **ι** | 在 root 主机执行 L4 回放（iperf3 cubic/BBR/Reno × 有无中断 × 3 + `tc -s` 丢包）并与 K3 对照；CUBIC/BBR + 可选 HyStart 抽象 | 18 次 L4 + 20 次 K3 | L4 主机约 1 分钟；K3 约 90 s |
+| **κ** | 实测校准（`scripts/calibration_check.py`）；ECMP + 15 s 亚 epoch（P2）；参数化链路预算（P1） | 2 + 6 + 16 次 P2 | 数秒 |
 
 几个能体现“机制级结论”的数字：
 
@@ -139,6 +142,9 @@ docker run --rm -it -p 8765:8765 leo-sim python3 -m leo_p3.webapp --host 0.0.0.0
 - **HyStart 补上差距（ι）。** `hystart=True`（延迟上升退出慢启动，默认关）之后 K3-CUBIC 为 53.8 Mbps（无中断）/ 38.0 Mbps（0.25 s 中断），Linux 是 56.8 / 33.8（L4/K3 = 1.05× / 0.89×），`queue_drops` 从 221 降到 67；K3-Reno 为 43.9 / 23.8 Mbps（1.29× / 1.54×）。`tc -s qdisc` 显示 Linux 无中断时 0 丢包、有中断只在中断跳丢 57/61/46 包——即 K3 无中断时的丢包是慢启动过冲，不是中断。
 - **L4 回放 vs K3，以及 CUBIC/BBR 抽象（θ–ι）。** 生成的 7 跳回放（瓶颈 57.4 Mbps、RTT 36 ms、0.5 s 起 0.25 s 中断）在 root 主机上实测（AlmaLinux 8、内核 4.18、iperf3 3.5、`ss` cwnd 轨迹）。Linux TCP：无中断时 cubic/reno/bbr 发送 56.8/56.8/56.9 Mbps、0 重传；有中断时 33.8/36.7/39.7 Mbps。K3 新增的 `cc` 选项给出 36.0/36.9/52.3 Mbps（无中断）、24.6/12.2/43.2 Mbps（有中断）：BBR 与 Linux 最接近（1.09× / 0.92×）；Reno/CUBIC 只有 Linux 的约 65%，因为 K3 的慢启动只能靠丢包退出（无 HyStart）；K3-CUBIC 在有中断时是 K3-Reno 的 2 倍。`TransportFlowSpec.cc = reno | cubic | bbr`（CUBIC：RFC 8312 β=0.7 / W_cubic / fast convergence；BBR：STARTUP→DRAIN→PROBE_BW→PROBE_RTT、带宽 + RTprop 估计、pacing = gain × btl_bw、重传也 pacing），另有可选 `hystart=True`。同一切片还用 aioquic 1.10 回放了 QUIC（只有 reno/cubic）：前 2 s 吞吐 49.1（cubic）/ 42.2（reno）Mbps（无中断）、13.8 / 17.1 Mbps（0.25 s 中断），K3-QUIC 为 53.9 / 37.0 与 21.4 / 20.6 Mbps（L4/K3 = 0.91 / 1.14 / 0.65 / 0.83）；aioquic 在整窗丢包后恢复较慢。第二个 QUIC 实现 quiche（Rust；cubic/bbr/reno，HyStart++ 默认开，整形方向镜像到服务器→客户端）下载 24 MiB 的无中断平均吞吐为 bbr 47.0 / reno 46.1 / cubic 27.2 Mbps（`--disable-hystart` 时 46.6），有中断 43.1 / 42.2 / 22.6 Mbps；K3-QUIC 的 BBR 与 quiche 相差 0.89–0.97×。同方向（quiche POST 上传：客户端发送，沿切片路径 hop0→hop6；给 quiche apps 打小补丁让 200 等请求体完成）下 24 MiB 上传无中断 4.3–4.8 s（bbr 47.2 / reno 45.1 / cubic 41.9 Mbps）、有中断 5.2–6.6 s（38.9 / 33.1 / 30.6 Mbps）；K3-QUIC-BBR 与 quiche-BBR 为 0.88–0.89×。
 - **经典 IGP 参照（P2）。** `ospf_like`（OSPF 代价 = 参考带宽 / 接口带宽，参考 100 Gbps）在每条活跃边上代价都是 1（S1 6,494/6,494、S5 100k 400,158/400,158、S6 TLE 39,486/39,486）→ 退化成最少跳：与 `hop_count` 跳数相同（10.23 / 42.0 / 15.7），但缺时延平局打破，时延与 `max_util` 更高；`rip_like`（纯跳数 + RIP 的 15 跳上限）在 10.5 % / 84.9 % / 49.7 % 的需求上超过 15 跳——RIP 在 LEO 规模上不可用。结果：`P2/results_beta/igp_like/`。
+- **参数化链路预算（P1，κ）。** `leo_sim/link_budget.py` 用可配置的 FSPL + 孔径增益 + 噪声 + Shannon + 余量 + 硬件上限链路取代两档速率曲线，`isl.rate_model: link_budget` 即可切换（默认仍是实测档位）。默认参数（1550 nm、0.5 W、0.10 m 孔径、效率 0.5、12.5 GHz、噪声系数 5 dB、余量 3 dB、上限 200 Gbps）：500 km → 191.4、1,000 → 166.4、2,000 → 141.4、5,400 → 105.6、8,000 → 91.5 Gbps；`max_range(100 Gbps) = 6,313 km`。在 S1 切片上交叉检查：ISL 跳距 196–985 km、GS 链路 294–663 km；默认参数下除 985 km 的 ISL 跳（166.9 vs 200 Gbps）外都高于配置容量——默认预算偏“理想光学链路”乐观侧，配置的 200/100 Gbps 档位更保守。
+- **ECMP 与 15 s 亚 epoch（P2，κ）。** `ecmp`（时延权）与 `ecmp_hop`（跳数权）通过 `RoutingSolution.splits` 把需求等分到所有等代价下一跳；S1 上时延 ECMP 有 **0 / 380** 个 OD 存在并列，与 SP 完全相同（12.19 跳 / 38.28 ms）；跳数 ECMP 有 **88 / 380（23%）** 个 OD 分流（10.23 跳 / 43.42 ms / max_util 1.007，SP 为 0.443）——即最短时延 ECMP 在 LEO ISL 上基本不分流（几何时延连续），等跳 ECMP 会分流但时延更高。路由周期从 60 s 降到 15 s 对性能几乎无影响（S1 SP 38.26 vs 37.54 ms，S6 SP 40.63 vs 40.58 ms），算路耗时增长 1.3–2.7×（S1 0.74→1.99 s；S6 11.25→15.47 s）——亚 epoch 重配置的代价在控制面，而控制面不在本模型内。
+- **实测校准（P3，κ）。** K3 `s1_maxdemand` 为 7 跳“弯管”路径，单向传播 18.10 ms → 传播下限 RTT 36.19 ms（K3 实测 RTT p50 36.79–44.17 ms，各 cc）。对照公开 Starlink 实测：WetLinks（TMA 2024）弯管均值 RTT 31.08 ms（Osnabrück）/ 34.56 ms（Enschede）→ 模型 1.05–1.18×；全程 RTT 61.52 / 63.53 ms → 模型 0.57–0.60×（模型不含 PoP/骨干）；Mohan 等（WWW 2024）弯管 35–50 ms → 模型落在区间内（1.03–1.05×），中位 50 ± 16.28 ms；Bülo 等（ICC 2024）中位 40–50 ms → 0.91–0.92×。吞吐**不可比**（`cap_scale` 1e-3，用户接入链路 100–240 Mbps 不在切片内）。数据：`P3/data/measurements_reference.csv`；结果：`P3/results_calibration/`。
 - **RTO/PTO 细节很重要。** TCP-SACK 恢复按 RFC 6675 风格清空 scoreboard 后顺序慢启动；QUIC 的 PTO 上限（`pto_max_interval_s`）在探测频率与开销间权衡——两者都有测试覆盖。
 
 ---
@@ -162,8 +168,11 @@ LEO-Sim 是一个**单机、多保真模拟器**，只回答一类问题：*真�
 | 切片级传输（CBR / TCP-SACK / QUIC / MPQUIC / DTN）、中断、相位、DTN 边界、CUBIC/BBR/HyStart、ISTN 指标 | **能**——K3，并用真栈回放校准（ι） | P3（α–ι） |
 | 可复现、轻量、开源的制品（K3 纯标准库、100k 星一个 epoch 约 20 s（2 核）、确定性） | **能** | 全部 |
 | OSPF/RIP 类协议的**控制面动力学**：hello/LSA 泛洪、SPF 定时器、收敛时间、瞬时环路、FIB 更新抖动、分布式一致性 | **不能**——不仿真；只能在 `state_summary` 里放粗略估算 | — |
-| 路径内逐包路由 / 重收敛；亚 epoch 的时间尺度（如 15 s 重配置） | 尚未——拓扑按 60 s epoch 或显式 `LinkSpec.outages` 进入 | 路线图 |
-| 链路预算（RF/SNR/Doppler/天气）、能量/热、5G NTN 的 RAN | **不能** | — |
+| 路径内逐包路由 / 重收敛；亚 epoch 的时间尺度（如 15 s 重配置） | **部分能**——路由周期可降到 15 s（`--routing-epoch`，结果在 `P2/results_beta/subepoch/`）；逐包重收敛与控制面收敛不建模 | P2（κ） |
+| ECMP / 多路径 | **能（静态）**——按等代价下一跳分流，时延权（`ecmp`）或跳数权（`ecmp_hop`），逐 OD `splits` | P2（`results_beta/ecmp/`） |
+| 参数化链路预算（FSPL、孔径增益、噪声、Shannon、硬件上限 → 距离–速率曲线） | **能**——`leo_sim/link_budget.py`，`isl.rate_model: link_budget` | P1（κ） |
+| RF/用户链路预算、Doppler、天气、能量/热、5G NTN 的 RAN | **不能** | — |
+| 对照公开实测校准 | **初版**——K3 RTT 对照 WetLinks / Mohan / Bülo 的 Starlink 实测；吞吐不可比 | P3（`results_calibration/`） |
 
 **为什么经典 IGP 不作为基线。** RIP、OSPF 是**控制面**协议；只看**度量**时它们在 LEO 的 ISL 上会退化：OSPF 默认接口代价（参考带宽 / 接口带宽，参考 100 Gbps）在本仓库的**每一条**活跃边上都是 1（ISL 100–200 Gbps、GS 馈电 80 Gbps）→ 退化为最少跳；RIP 的 15 跳上限在 S1、S5 100k、S6 TLE 上分别有 10.5 %、84.9 %、49.7 % 的需求超限。`ospf_like` / `rip_like` 插件只是用来证明这一点（结果在 `P2/results_beta/igp_like/`）；正式基线仍是 SP / SRv6 / LoadAware / HierLS / GeoGrid / CGR-lite。关于控制面行为（收敛、信令开销、环路自由）的主张需要消息级仿真器（如 ns-3）——LEO-Sim 在大规模路由计算与传输层上与它**互补**，不是替代。
 
@@ -177,12 +186,12 @@ LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段
 
 - 模拟器内没有真实内核协议栈——传输层是切片级抽象（不与线上协议兼容）。外部 L4 回放已在 root 主机上对同一 slice 实际执行（见 ι）：iperf3（Linux TCP CUBIC/BBR/Reno）、aioquic 1.10（QUIC reno/cubic）与 quiche（QUIC cubic/bbr/reno；其下载方向为镜像的服务器→客户端）。
 - 背景流量是流体，只有切片上的前景流是分组级。为在单机上把 BDP 控制到可算范围，传输实验对容量与背景同乘 `cap_scale`（例如 1e-3 → 57 Mbps 瓶颈、BDP 217 分组）；同一切片内的比较是相对的。
-- 链路容量是配置速率：没有 RF/SNR/Doppler/天气链路预算，没有能量/热模型，也没有 5G NTN 的 RAN。
-- 已发表的表（α–ζ）大多是单次确定性运行；η 的间隙事件集成（bootstrap 95% CI）与路由侧的需求扰动集成（t 区间）是第一批不确定度量化。实测校准（Starlink / WetLinks）仍在路线图上。
+- 链路容量默认是配置速率；另有可选的参数化光学链路预算（FSPL、孔径增益、噪声、Shannon、实现余量、硬件上限），用 `isl.rate_model: link_budget` 切换。没有 RF/用户链路预算、Doppler、天气、能量/热模型，也没有 5G NTN 的 RAN。
+- 已发表的表（α–ζ）大多是单次确定性运行；η 的间隙事件集成（bootstrap 95% CI）、路由侧的需求扰动集成（t 区间）与 κ 的公开 Starlink 实测校准是第一批不确定度/有效性检查。校准只覆盖一条切片的 RTT，是合理性检查而非拟合模型；吞吐在 `cap_scale` 下不可比。
 - K3 切片内不建模路由重收敛；拓扑动态通过 K2 的 epoch 变化与 `LinkSpec.outages` 进入。
 - **没有控制面。** 路由只按“逐 epoch 的路由计算策略”评估：OSPF/RIP 式的消息交换、SPF 定时器、收敛暂态、FIB 更新抖动、分布式状态都不仿真；`state_summary` 是唯一可以放控制面估算的地方。提供仅度量层的 IGP 参照（`ospf_like` / `rip_like`），见“平台定位与边界”。
 
-**路线图。** ECMP/多路径、亚 epoch（15 s）的拓扑动态与控制面代价模型（FIB 规模、泛洪量、陈旧路由实验）→ 接触计划 / CGR-TEG 路由 → 链路预算/Doppler → 实测校准 → `CITATION.cff`。
+**路线图。** 控制面代价模型（FIB 规模、泛洪量、陈旧路由实验；15 s epoch 已可用）→ 接触计划 / CGR-TEG 路由 → 拥塞感知多路径（带 `splits` 的 LoadAware）→ Doppler / RF / 天气与拟合式链路预算标定 → `CITATION.cff`。
 
 ---
 

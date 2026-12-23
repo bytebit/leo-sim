@@ -1,0 +1,22 @@
+model_quantity,model_variant,model_value_ms,reference_source,reference_cohort,reference_metric,reference_statistic,ref_low_ms,ref_high_ms,ref_unit,delta_vs_low_ms,delta_vs_high_ms,ratio_to_low,within_ref_range,url
+propagation_floor_rtt,path0_7hops,36.19,WetLinks,Osnabrueck (DE),rtt,mean,61.52,61.52,ms,-25.33,-25.33,0.588,False,https://arxiv.org/abs/2402.16448
+propagation_floor_rtt,path0_7hops,36.19,WetLinks,Osnabrueck (DE),rtt_bent_pipe,mean,31.08,31.08,ms,5.11,5.11,1.164,False,https://arxiv.org/abs/2402.16448
+propagation_floor_rtt,path0_7hops,36.19,WetLinks,Enschede (NL),rtt,mean,63.53,63.53,ms,-27.34,-27.34,0.57,False,https://arxiv.org/abs/2402.16448
+propagation_floor_rtt,path0_7hops,36.19,WetLinks,Enschede (NL),rtt_bent_pipe,mean,34.56,34.56,ms,1.63,1.63,1.047,False,https://arxiv.org/abs/2402.16448
+propagation_floor_rtt,path0_7hops,36.19,Mohan et al.,global,latency,median,50.0,50.0,ms,-13.81,-13.81,0.724,False,https://dl.acm.org/doi/10.1145/3589334.3645328
+propagation_floor_rtt,path0_7hops,36.19,Mohan et al.,global,latency_bent_pipe,range,35.0,50.0,ms,1.19,-13.81,1.034,True,https://dl.acm.org/doi/10.1145/3589334.3645328
+propagation_floor_rtt,path0_7hops,36.19,Bulo et al.,29 countries (crowdsourced starlinkstatus.space),rtt,median,40.0,50.0,ms,-3.81,-13.81,0.905,False,https://ieeexplore.ieee.org/document/10622394
+propagation_floor_rtt,path1_17hops,63.336,WetLinks,Osnabrueck (DE),rtt,mean,61.52,61.52,ms,1.82,1.82,1.03,False,https://arxiv.org/abs/2402.16448
+propagation_floor_rtt,path1_17hops,63.336,WetLinks,Osnabrueck (DE),rtt_bent_pipe,mean,31.08,31.08,ms,32.26,32.26,2.038,False,https://arxiv.org/abs/2402.16448
+propagation_floor_rtt,path1_17hops,63.336,WetLinks,Enschede (NL),rtt,mean,63.53,63.53,ms,-0.19,-0.19,0.997,False,https://arxiv.org/abs/2402.16448
+propagation_floor_rtt,path1_17hops,63.336,WetLinks,Enschede (NL),rtt_bent_pipe,mean,34.56,34.56,ms,28.78,28.78,1.833,False,https://arxiv.org/abs/2402.16448
+propagation_floor_rtt,path1_17hops,63.336,Mohan et al.,global,latency,median,50.0,50.0,ms,13.34,13.34,1.267,False,https://dl.acm.org/doi/10.1145/3589334.3645328
+propagation_floor_rtt,path1_17hops,63.336,Mohan et al.,global,latency_bent_pipe,range,35.0,50.0,ms,28.34,13.34,1.81,False,https://dl.acm.org/doi/10.1145/3589334.3645328
+propagation_floor_rtt,path1_17hops,63.336,Bulo et al.,29 countries (crowdsourced starlinkstatus.space),rtt,median,40.0,50.0,ms,23.34,13.34,1.583,False,https://ieeexplore.ieee.org/document/10622394
+k3_observed_rtt_p50,min_base_nogap_all_cc,36.789,WetLinks,Osnabrueck (DE),rtt,mean,61.52,61.52,ms,-24.73,-24.73,0.598,False,https://arxiv.org/abs/2402.16448
+k3_observed_rtt_p50,min_base_nogap_all_cc,36.789,WetLinks,Osnabrueck (DE),rtt_bent_pipe,mean,31.08,31.08,ms,5.71,5.71,1.184,False,https://arxiv.org/abs/2402.16448
+k3_observed_rtt_p50,min_base_nogap_all_cc,36.789,WetLinks,Enschede (NL),rtt,mean,63.53,63.53,ms,-26.74,-26.74,0.579,False,https://arxiv.org/abs/2402.16448
+k3_observed_rtt_p50,min_base_nogap_all_cc,36.789,WetLinks,Enschede (NL),rtt_bent_pipe,mean,34.56,34.56,ms,2.23,2.23,1.064,False,https://arxiv.org/abs/2402.16448
+k3_observed_rtt_p50,min_base_nogap_all_cc,36.789,Mohan et al.,global,latency,median,50.0,50.0,ms,-13.21,-13.21,0.736,False,https://dl.acm.org/doi/10.1145/3589334.3645328
+k3_observed_rtt_p50,min_base_nogap_all_cc,36.789,Mohan et al.,global,latency_bent_pipe,range,35.0,50.0,ms,1.79,-13.21,1.051,True,https://dl.acm.org/doi/10.1145/3589334.3645328
+k3_observed_rtt_p50,min_base_nogap_all_cc,36.789,Bulo et al.,29 countries (crowdsourced starlinkstatus.space),rtt,median,40.0,50.0,ms,-3.21,-13.21,0.92,False,https://ieeexplore.ieee.org/document/10622394

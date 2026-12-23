@@ -116,3 +116,20 @@ S1 在共享容量 + IPF 流量下仍无拥塞（负载 0.5 且每 GS 输入受�
 | cgr_lite | 1.0000 ± 0.0000 | 38.29 ± 0.31 | 12.19 ± 0.08 | 0.464 ± 0.029 |
 
 要点：S1 在 0.5 负载下六协议全部 1.0 送达；时延/跳数/利用率的 CI 半宽约为均值的 0.5–6%（时延 ±0.3 ms、跳数 ±0.1、利用率 ±0.01–0.03），协议间差异（SP 38.3 vs GeoGrid 59.9 vs HierLS 74.4 ms）远大于 CI；CGR-lite 与 SP 在 S1 上不可区分。产物：`results_beta/s1_ci/{ci_rows.csv,ci_rows.json,ci_summary.csv}`。
+
+## 6. 2026-12-23 补充：ECMP / 多路径（④）与 15 s 亚 epoch（①）
+
+面向运营商（星网公司）的优先级补强，P2 侧做两项：
+
+**ECMP（`leo_p2/routing.py` + `flow_engine.py` + `tests/test_graph_routing.py`）**
+
+- `RoutingSolution` 新增 `splits: dict[(sk, dk), dict[eid, share]] | None`；`route_ecmp` 按每个目的反向 Dijkstra 得到距离，再从源按 `dist` 递减的拓扑序把概率 `1` 对半/等分给所有满足 `dist[v] + w[eid] = dist[u]` 的下一跳，`shares[eid]` 累积其后所有 OD 的分流比例。
+- `compute_routes` 注册 `ecmp`（时延权 = SP 权重）与 `ecmp_hop`（跳数权 = 1/边）；`flow_engine` 的边负载累加按 `shares` 分边累加，`paths` 仍保留主路径。新增测试校验：主路径合法、share 只在活跃边、源点流出之和 = 1、`avg_hops > 0`。
+- 结果（`results_beta/ecmp/s1/comparison.csv`）：`ecmp` 与 `sp` 完全相同（12.195 跳 / 38.278 ms / max_util 0.443），因为 380 个 OD 中 **时延并列 0 个**；`ecmp_hop` 有 **88 / 380（23%）** 个 OD 存在多条等跳下一跳 → 10.232 跳 / 43.422 ms / max_util 1.007。结论：LEO 几何时延连续，按最短路代价的 ECMP 几乎不分流；等跳 ECMP 能分流但时延更高。运营商若要真正的多路径负载均衡，需要“显式多路径 + 拥塞感知权重”。
+
+**15 s 亚 epoch（`results_beta/subepoch/`）**
+
+- CLI 已支持 `--routing-epoch`（float，秒），配置里 `routing.epoch_s` 亦可改；新增 `scripts/aggregate_subepoch.py` 把 `<proto>_summary.json` 汇总成 `comparison.csv`。
+- S1（1,584 星 / 380 OD / 600 s）：60 s 周期（`results/s1_compare`）SP 12.01 跳 / 37.54 ms / 0.469 / 0.74 s；15 s 周期（`s1_epoch15`，6 协议，40 epochs）SP 12.24 跳 / 38.26 ms / 0.443 / 1.99 s；cgr_lite 12.24 / 38.26 / 0.443 / 2.00 s，load_aware 12.22 / 38.27 / 0.443 / 2.00 s，hierls 22.57 / 74.92 / 0.775 / 1.17 s，geogrid 17.54 / 59.95 / 0.521 / 1.60 s。
+- S6 真实 TLE（10,532 星 / 120 s 窗 / 870 OD）：60 s 周期（2 epochs）SP 27.45 跳 / 40.58 ms / 0.393 / 11.25 s；15 s 周期（8 epochs）SP 27.63 跳 / 40.63 ms / 0.430 / 15.47 s；cgr_lite 27.68 / 40.67 / 0.430 / 18.94 s（60 s 下 27.50 / 40.60 / 0.393 / 11.38 s）。
+- 结论：15 s 重路由对路径质量影响很小（S1 时延 +0.7 ms，S6 +0.05 ms），×4 的周期数只带来约 1.3–2.7× 的路由计算增长（S1 0.74→1.99 s，S6 11.25→15.47 s）；如果星上做 15 s 级重路由/切星，主要开销将在控制面泛洪/收敛而非路径质量，这仍是本平台的明确边界（无控制面逐消息模拟）。

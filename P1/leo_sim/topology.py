@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .edges import EdgeSet
+from .link_budget import LinkBudget
 from .geometry import (
     C_KM_S,
     R_E_MEAN_KM,
@@ -68,6 +69,10 @@ class TopologyEngine:
         self.max_tracking = float(isl_config.get("max_tracking_rate_deg_s", 1.0))
         self.acquisition_s = float(isl_config.get("acquisition_s", 5.0))
         self.rate_profile = list(isl_config.get("rate_profile", []))
+        # optional parametric link-budget rate model ("rate_model: link_budget" + "link_budget: {...}")
+        self.rate_model = str(isl_config.get("rate_model", "profile")).lower()
+        self.link_budget = (LinkBudget.from_dict(isl_config.get("link_budget"))
+                            if self.rate_model == "link_budget" else None)
         if self.ground_stations:
             self.gs_ecef = np.asarray([geodetic_to_ecef(g.lat_deg, g.lon_deg, g.alt_km) for g in self.ground_stations])
             self.gs_up = np.asarray([geodetic_up(g.lat_deg, g.lon_deg) for g in self.ground_stations])
@@ -85,9 +90,15 @@ class TopologyEngine:
             & (obs["clearance_km"] > self.clearance_floor)
             & (obs["omega_deg_s"] <= self.max_tracking)
         )
-        rate = rate_for_range(obs["range_km"], self.rate_profile)
+        rate = self._rates(obs["range_km"])
         rate = np.where(valid, rate, 0.0)
         return pos, vel, obs, valid, rate
+
+    def _rates(self, range_km):
+        """ISL rate vs range: configured profile (default) or the parametric link budget."""
+        if self.link_budget is not None:
+            return self.link_budget.capacity_gbps(range_km)
+        return rate_for_range(range_km, self.rate_profile)
 
     def satellite_ecef(self, t_s: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         pos_eci, _ = self.catalog.positions_velocities(t_s)
@@ -139,7 +150,7 @@ class TopologyEngine:
             & (obs["clearance_km"] > self.clearance_floor)
             & (obs["omega_deg_s"] <= self.max_tracking)
         )
-        rate = rate_for_range(obs["range_km"], self.rate_profile)
+        rate = self._rates(obs["range_km"])
         rate = np.where(valid, rate, 0.0)
         active_idx = np.where(valid)[0]
 
@@ -278,7 +289,7 @@ class TopologyEngine:
                         mr = sum_range[ei] / max(int(cnt[ei]), 1)
                         rec = self._close_contact(
                             open_start[ei], float(t), self.acquisition_s, mr,
-                            float(rate_for_range(np.asarray([mr]), self.rate_profile)[0]),
+                            float(self._rates(np.asarray([mr]))[0]),
                             mr / C_KM_S * 1000.0,
                         )
                         if rec is not None:
@@ -296,7 +307,7 @@ class TopologyEngine:
                 mr = sum_range[ei] / max(int(cnt[ei]), 1)
                 rec = self._close_contact(
                     open_start[ei], end, self.acquisition_s, mr,
-                    float(rate_for_range(np.asarray([mr]), self.rate_profile)[0]),
+                    float(self._rates(np.asarray([mr]))[0]),
                     mr / C_KM_S * 1000.0,
                 )
                 if rec is not None:

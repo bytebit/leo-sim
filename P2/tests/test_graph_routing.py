@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from leo_p2.config import build_p2_world, load_p2_config
 from leo_p2.graph import build_epoch_graph
@@ -47,3 +48,24 @@ def test_sp_srv6_loadaware_hierls_geogrid_paths_valid():
     srv6 = compute_routes("srv6", g, fs, world, routing_cfg=cfg.raw["routing"])
     assert srv6.avg_sr_header_bytes > 40.0
     assert all(sp.paths[k] == srv6.paths[k] for k in sp.paths)
+
+
+def test_ecmp_splits_conserve_demand_and_paths_are_valid():
+    cfg, world, fs, g = _setup()
+    for proto in ("ecmp", "ecmp_hop"):
+        sol = compute_routes(proto, g, fs, world, penalty_ms=None, routing_cfg=cfg.raw["routing"])
+        assert sol.splits is not None and set(sol.splits) == set(sol.paths)
+        for r in fs.od_table.itertuples():
+            key = (int(r.src_k), int(r.dst_k))
+            assert validate_path(g, sol.paths[key], g.gs_node(key[0]), g.gs_node(key[1]))
+            sh = sol.splits[key]
+            assert all(g.active_dir[e] for e in sh) and all(0.0 < v <= 1.0 + 1e-9 for v in sh.values())
+            # the demand leaving the source sums to 1
+            src = g.gs_node(key[0])
+            assert sum(sh.get(int(eid), 0.0) for _, eid in g.adj[src]) == pytest.approx(1.0)
+        assert sol.avg_hops > 0
+    # ties (and hence splitting) appear more often with hop weights than with delay weights
+    # (in this small scenario hop ECMP may still have no tie; on the full S1 graph it has 88/380)
+    hop_sol = compute_routes("ecmp_hop", g, fs, world, routing_cfg=cfg.raw["routing"])
+    delay_sol = compute_routes("ecmp", g, fs, world, routing_cfg=cfg.raw["routing"])
+    assert delay_sol.state_summary["ods_with_multiple_next_hops"] <= hop_sol.state_summary["ods_with_multiple_next_hops"]

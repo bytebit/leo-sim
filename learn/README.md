@@ -96,8 +96,8 @@ git clone https://github.com/bytebit/leo-sim.git
 cd leo-sim
 python3 -m pip install -r P1/requirements.txt        # P2 用同一组依赖；P3 只用标准库
 
-(cd P1 && python3 -m pytest -q)    # 12 passed
-(cd P2 && python3 -m pytest -q)    # 9 passed
+(cd P1 && python3 -m pytest -q)    # 16 passed
+(cd P2 && python3 -m pytest -q)    # 10 passed
 (cd P3 && python3 -m pytest -q)    # 38 passed
 ```
 

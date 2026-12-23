@@ -32,6 +32,7 @@ class RoutingSolution:
     state_summary: dict = field(default_factory=dict)
     notes: str = ""
     compute_time_s: float = 0.0
+    splits: dict | None = None      # optional multipath: (sk,dk) -> {directed edge id: demand fraction}
 
 
 def dijkstra(adj, weight, src: int, n_nodes: int):
@@ -232,6 +233,103 @@ def route_ospf_like(graph, flow_set, weight=None, protocol="ospf_like", ref_gbps
                                   f"{int(np.sum(act & (ospf_weight <= 1.0)))}/{int(np.sum(act))} active links cost 1; "
                                   f"max_hops={max_h:.0f}"),
                            compute_time_s=time.perf_counter() - t0)
+
+
+def _reverse_adj(graph):
+    rev = [[] for _ in range(graph.n_nodes)]
+    for u in range(graph.n_nodes):
+        for v, eid in graph.adj[u]:
+            rev[v].append((u, int(eid)))
+    return rev
+
+
+def route_ecmp(graph, flow_set, weight, protocol="ecmp", tol=1e-6) -> RoutingSolution:
+    """Equal-cost multipath (ECMP) over the per-destination shortest-path DAG (fluid model).
+
+    For every destination GS, Dijkstra from the destination over the reversed graph gives
+    dist[u] (cost to the destination).  At each node u the traffic is split **equally** among
+    the next hops v with dist[u] = w(u,v) + dist[v]; the split is propagated from the source in
+    decreasing dist order, so `splits[(sk,dk)]` maps every directed edge id to the fraction of
+    that OD's demand carried on it.  `paths[(sk,dk)]` keeps one primary shortest path (first
+    next hop in adjacency order) for tooling that needs a single path (e.g. P3 slicing).
+
+    With the engine's delay weight exact ties are rare (ECMP then equals SP); the `ecmp_hop`
+    registration uses one unit per active edge so that ties (and splitting) actually occur.
+    Per-OD sampled latency still follows the primary path - an accepted approximation.
+    """
+    t0 = time.perf_counter()
+    demand = flow_set.od_demand()
+    by_dst: dict[int, list[int]] = {}
+    for (sk, dk) in demand:
+        by_dst.setdefault(dk, []).append(sk)
+    rev = _reverse_adj(graph)
+    n = graph.n_nodes
+    w = np.asarray(weight, dtype=np.float64)
+    paths: dict[tuple[int, int], list[int]] = {}
+    splits: dict[tuple[int, int], dict[int, float]] = {}
+    n_tied = 0
+    exp_hops = 0.0
+    total = float(sum(demand.values())) or 1.0
+    for dk, srcs in by_dst.items():
+        dst_node = graph.gs_node(dk)
+        dist, _, _ = dijkstra(rev, w, dst_node, n)
+        for sk in srcs:
+            src_node = graph.gs_node(sk)
+            if not math.isfinite(dist[src_node]):
+                raise RuntimeError(f"no path for OD ({sk},{dk}) in {graph.t_s}s graph")
+
+            def _nexts(u):
+                return [(v, eid) for (v, eid) in graph.adj[u] if dist[v] + w[eid] <= dist[u] + tol]
+
+            # forward propagation from the source (nodes are visited in decreasing dist order)
+            prob: dict[int, float] = {src_node: 1.0}
+            done: set[int] = set()
+            heap = [(-dist[src_node], src_node)]
+            shares: dict[int, float] = {}
+            while heap:
+                _, u = heapq.heappop(heap)
+                if u in done:
+                    continue
+                done.add(u)
+                pu = prob.get(u, 0.0)
+                if u == dst_node or pu <= 0.0:
+                    continue
+                nxt = _nexts(u)
+                if not nxt:
+                    continue
+                k = len(nxt)
+                for v, eid in nxt:
+                    shares[int(eid)] = shares.get(int(eid), 0.0) + pu / k
+                    prob[v] = prob.get(v, 0.0) + pu / k
+                    heapq.heappush(heap, (-dist[v], v))
+            if len(_nexts(src_node)) > 1:
+                n_tied += 1
+            # primary path: always take the first next hop
+            path: list[int] = []
+            cur = src_node
+            guard = 0
+            while cur != dst_node and guard <= n:
+                nxt = _nexts(cur)
+                if not nxt:
+                    break
+                v, eid = nxt[0]
+                path.append(int(eid))
+                cur = v
+                guard += 1
+            key = (int(sk), int(dk))
+            paths[key] = path
+            splits[key] = shares
+            exp_hops += float(demand[key]) * sum(shares.values())
+    avg_h = exp_hops / total
+    return RoutingSolution(protocol=protocol, paths=paths, avg_hops=avg_h, avg_segments=avg_h,
+                           state_summary={"per_destination_dijkstra": True, "n_ods": len(paths),
+                                          "ods_with_multiple_next_hops": int(n_tied),
+                                          "multipath_mean_edges_per_od":
+                                              float(sum(len(s) for s in splits.values()) / max(len(splits), 1)),
+                                          "split": "equal among equal-cost next hops (per destination SPT)"},
+                           notes=(f"ECMP: {n_tied}/{len(paths)} ODs have >1 equal-cost next hop at the source "
+                                  f"(delay weight -> ECMP == SP when no tie)"),
+                           compute_time_s=time.perf_counter() - t0, splits=splits)
 
 
 def route_geogrid(graph, flow_set, weight) -> RoutingSolution:
@@ -543,6 +641,11 @@ def compute_routes(protocol: str, graph, flow_set, world, penalty_ms: np.ndarray
         return route_hop_count(graph, flow_set, weight, protocol=protocol)
     if protocol in {"rip_like", "rip"}:
         return route_rip_like(graph, flow_set, weight, protocol=protocol)
+    if protocol in {"ecmp", "ecmp_delay"}:
+        return route_ecmp(graph, flow_set, weight, protocol=protocol)
+    if protocol in {"ecmp_hop", "ecmp_hops"}:
+        hop_weight = np.where(graph.active_dir, 1.0, 1e12)
+        return route_ecmp(graph, flow_set, hop_weight, protocol=protocol)
     if protocol in {"ospf_like", "ospf"}:
         return route_ospf_like(graph, flow_set, weight, protocol=protocol,
                                ref_gbps=float(cfg.get("ospf_reference_gbps", 100.0)))

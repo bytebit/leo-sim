@@ -174,6 +174,12 @@ def run_flow_simulation(
         sol: RoutingSolution = compute_routes(protocol, graph, flow_set, world, penalty_ms=penalty, routing_cfg=routing_cfg)
         load = np.zeros(D, dtype=np.float64)
         for sk, dk, dem in ods:
+            shares = None if sol.splits is None else sol.splits.get((sk, dk))
+            if shares:
+                # multipath (ECMP): the protocol gave a demand fraction per directed edge
+                for eid, fr in shares.items():
+                    load[int(eid)] += float(dem) * float(fr)
+                continue
             path = sol.paths.get((sk, dk))
             if path is None:
                 raise RuntimeError(f"missing path for OD ({sk},{dk}) at epoch {t_ep}")

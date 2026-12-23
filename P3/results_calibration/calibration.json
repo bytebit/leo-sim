@@ -1,0 +1,81 @@
+{
+  "k3": {
+    "n_variants": 24,
+    "base_nogap_rtt_p50_ms": [
+      36.78850248978283,
+      36.788502489782935,
+      36.95562089371318,
+      41.49273953297183,
+      43.95214023371263,
+      44.16646038519456
+    ],
+    "base_nogap_rtt_p95_ms": [
+      37.289857701574064,
+      37.52723572748691,
+      44.353635301377146,
+      46.96027150446125,
+      50.03028496200712,
+      52.02469396762561
+    ],
+    "min_rtt_p50_ms": 36.78850248978283,
+    "by_protocol_cc_mean_rtt_p50_ms": {
+      "quic_bbr": 41.49,
+      "quic_cubic": 43.95,
+      "quic_reno": 36.79,
+      "tcp_bbr": 44.17,
+      "tcp_cubic": 36.79,
+      "tcp_reno": 36.96
+    },
+    "base_nogap_goodput_gbps": [
+      0.0369,
+      0.036,
+      0.0523,
+      0.037,
+      0.0539,
+      0.053
+    ]
+  },
+  "slice": {
+    "propagation_floor_ms": {
+      "path0": 36.190284398293386,
+      "path1": 63.33565218542073
+    },
+    "slice": "s1_maxdemand",
+    "path_len_hops": [
+      7,
+      17
+    ]
+  },
+  "rtt_rows": 21,
+  "link_budget": {
+    "default_params": {
+      "wavelength_nm": 1550,
+      "tx_power_w": 0.5,
+      "aperture_m": 0.1,
+      "efficiency": 0.5,
+      "bandwidth_ghz": 12.5,
+      "noise_figure_db": 5.0,
+      "implementation_margin_db": 3.0,
+      "hardware_cap_gbps": 200.0
+    },
+    "isl_range_km": [
+      196.4,
+      985.0
+    ],
+    "gs_range_km": [
+      294.4,
+      662.9
+    ],
+    "links_below_nominal": [
+      494,
+      495
+    ],
+    "min_budget_margin_gbps": -33.1,
+    "note": "LinkBudget with default parameters is optimistic relative to the configured profile: every GS/ISL hop except a ~985 km ISL (166.9 vs 200 Gbps) exceeds nominal capacity."
+  },
+  "notes": [
+    "RTT is comparable: K3 s1_maxdemand is a bent-pipe path (GS-sat-ISL*-sat-GS) with no processing or PoP/backbone delay at the propagation floor, so compare with bent-pipe RTT (WetLinks mean 31.1-34.6 ms; Mohan range 35-50 ms), not with full-route RTT (61.5-63.5 ms).",
+    "Throughput is NOT comparable: K3 uses cap_scale 1e-3 (BDP ~ a few hundred packets) and the user access link where WetLinks/Bulo measure 100-240 Mbps downlink is not in the slice.",
+    "The reference numbers are terminal measurements including user-terminal link and scheduling effects; the model is a propagation-delay floor for the transport path."
+  ]
+}

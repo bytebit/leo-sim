@@ -1,0 +1,3 @@
+epoch,t_s,T_epoch_s,total_demand_gbps,od_pairs,flows,avg_hops,fallback_fraction,avg_sr_header_bytes,active_isl_edges,active_gs_links,failed_edges,bottleneck_dir,bottleneck_kind,bottleneck_load_gbps,bottleneck_cap_gbps,bottleneck_util_load,max_util_epoch,avg_latency_ms_epoch,loss_prob_epoch,routing_compute_s
+0,0.0,60.0,1199.9999999999998,870,2000,27.807368874198392,0.0,0.0,19565,120,0,41132,gs,31.47450274019734,80.0,0.39343128425246676,0.39343128425246676,40.573776292905734,0.0,0.519
+1,60.0,60.0,1199.9999999999998,870,2000,27.19938310191352,0.0,0.0,19696,120,0,41284,gs,28.36936502522281,80.0,0.3546170628152851,0.3546170628152851,40.62744305793758,0.0,0.5442
