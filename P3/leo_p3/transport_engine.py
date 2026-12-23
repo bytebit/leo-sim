@@ -19,7 +19,11 @@ Transport abstractions (slice-level, not wire-compatible):
   - MPQUIC (`mpquic`): one path controller per path (own cwnd, wire numbers, loss detection and
     recovery); flow-level `seq`; schedulers `round_robin`, `min_rtt` and `redundant` (send every
     packet on every path).
-No handshake, no flow-control limits, no pacing, no AQM/ECN.
+  - Congestion control (`cc`, tcp/quic/mpquic): `reno` (default; NewReno as above), `cubic`
+    (RFC 8312: beta=0.7, W_cubic(t) = C (t-K)^3 + W_max, Reno-friendly region) and `bbr`
+    (BBR-style rate/latency model: STARTUP -> DRAIN -> PROBE_BW 8-phase gain cycle (+ PROBE_RTT),
+    windowed-max bandwidth samples, 10 s RTT-prop window, pacing rate = pacing_gain * btl_bw).
+No handshake, no flow-control limits, no AQM/ECN.
 """
 from __future__ import annotations
 
@@ -60,6 +64,7 @@ class TransportFlowSpec:
     pacing_gain_ca: float = 1.25     # ... and in congestion avoidance
     pacing_burst_packets: int = 10   # token bucket burst size
     pto_max_interval_s: float | None = None   # optional cap on the exponentially backed-off PTO
+    cc: str = "reno"                 # congestion control: reno | cubic | bbr (tcp/quic/mpquic)
     meta: dict = field(default_factory=dict)
 
 
@@ -78,13 +83,15 @@ class TPacket:
 
 
 class _Rec:
-    __slots__ = ("seq", "t_sent", "size", "retrans")
+    __slots__ = ("seq", "t_sent", "size", "retrans", "deliv", "pending")
 
-    def __init__(self, seq: int, t_sent: float, size: int, retrans: bool):
+    def __init__(self, seq: int, t_sent: float, size: int, retrans: bool, deliv: int = 0):
         self.seq = seq
         self.t_sent = t_sent
         self.size = size
         self.retrans = retrans
+        self.deliv = deliv           # flow-level acked bytes when this copy was sent (BBR rate sample)
+        self.pending = False         # lost, waiting for a BBR pacing token to be retransmitted
 
 
 class _LinkState:
@@ -160,13 +167,167 @@ def _in_ranges(x: int, ranges: tuple) -> bool:
     return False
 
 
+CUBIC_C = 0.4                 # RFC 8312 scaling constant (packets / s^3)
+CUBIC_BETA = 0.7              # multiplicative decrease of CUBIC
+BBR_HIGH_GAIN = 2.89          # STARTUP / DRAIN pacing and cwnd gain (v1)
+BBR_MIN_CWND_PACKETS = 4      # PROBE_RTT cwnd
+BBR_PROBE_BW_GAINS = (1.25, 0.75, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0)
+BBR_RT_PROP_WINDOW_S = 10.0   # RTprop is the min RTT over the last 10 s
+BBR_PROBE_RTT_S = 0.2
+
+
+def _cubic_congestion_event(path, now: float, mss: int) -> None:
+    """CUBIC congestion event (RFC 8312): W_max update (fast convergence), K, epoch, beta decrease."""
+    cwnd = path.cwnd
+    if cwnd < path.cubic_wmax:
+        path.cubic_wmax = cwnd * (1.0 + CUBIC_BETA) / 2.0
+    else:
+        path.cubic_wmax = cwnd
+    w_pkts = max(path.cubic_wmax / mss, 1e-9)
+    path.cubic_k = (w_pkts * (1.0 - CUBIC_BETA) / CUBIC_C) ** (1.0 / 3.0)
+    path.cubic_epoch = now
+    path.ssthresh = max(cwnd * CUBIC_BETA, 2.0 * mss)
+    path.cwnd = path.ssthresh
+
+
+def _cubic_growth(path, acked: float, now: float, mss: int) -> None:
+    if path.cwnd < path.ssthresh:              # slow start: same as Reno
+        path.cwnd += acked
+        return
+    t = (now - path.cubic_epoch) + path.srtt
+    w_target = path.cubic_wmax + CUBIC_C * ((t - path.cubic_k) ** 3) * mss
+    if w_target > path.cwnd:
+        path.cwnd += (w_target - path.cwnd) * acked / max(path.cwnd, 1.0)
+    else:                                      # TCP-friendly region: +1 MSS per RTT
+        path.cwnd += mss * acked / max(path.cwnd, 1.0)
+
+
+def _bbr_set_gains(path) -> None:
+    if path.bbr_mode == "STARTUP":
+        path.bbr_pacing_gain, path.bbr_cwnd_gain = BBR_HIGH_GAIN, BBR_HIGH_GAIN
+    elif path.bbr_mode == "DRAIN":
+        path.bbr_pacing_gain, path.bbr_cwnd_gain = 1.0 / BBR_HIGH_GAIN, BBR_HIGH_GAIN
+    elif path.bbr_mode == "PROBE_BW":
+        path.bbr_pacing_gain = BBR_PROBE_BW_GAINS[path.bbr_cycle_idx]
+        path.bbr_cwnd_gain = 2.0
+    else:                                      # PROBE_RTT
+        path.bbr_pacing_gain, path.bbr_cwnd_gain = 1.0, 1.0
+
+
+def _bbr_rtt_sample(path, rtt_s: float, now: float) -> None:
+    win = path.bbr_rtt_window
+    win.append((now, rtt_s))
+    while win and now - win[0][0] > BBR_RT_PROP_WINDOW_S:
+        win.popleft()
+    rtprop = min(r for _, r in win)
+    if path.bbr_rtprop is None or rtprop < path.bbr_rtprop - 1e-9:
+        path.bbr_rtprop = rtprop
+        path.bbr_rtprop_time = now
+
+
+def _bbr_bandwidth_sample(path, fs, rec, now: float) -> None:
+    """Per-ACK delivery-rate sample: bytes delivered since this packet was sent / its RTT."""
+    if rec.retrans:
+        return
+    dt = now - rec.t_sent
+    if dt <= 0.0:
+        return
+    delivered = fs.delivered_bytes - rec.deliv
+    if delivered <= 0:
+        return
+    rate = delivered / dt
+    if rate > path.bbr_bw_round_max:
+        path.bbr_bw_round_max = rate
+    if rate > path.bbr_btl_bw:
+        path.bbr_btl_bw = rate
+
+
+def _bbr_round_tick(path) -> None:
+    win = path.bbr_bw_window
+    win.append(path.bbr_bw_round_max)
+    path.bbr_bw_round_max = 0.0
+    if win:
+        path.bbr_btl_bw = max(win)
+    if path.bbr_mode == "STARTUP":
+        if path.bbr_btl_bw >= path.bbr_full_bw * 1.25:
+            path.bbr_full_bw = path.bbr_btl_bw
+            path.bbr_full_bw_cnt = 0
+        else:
+            path.bbr_full_bw_cnt += 1
+            if path.bbr_full_bw_cnt >= 3:      # bandwidth plateau for 3 rounds -> DRAIN
+                path.bbr_mode = "DRAIN"
+                _bbr_set_gains(path)
+
+
+def _bbr_advance(path, now: float) -> None:
+    """BBR state machine: round tick (~one SRTT), DRAIN -> PROBE_BW cycle, PROBE_RTT."""
+    if path.bbr_round_time == 0.0:
+        path.bbr_round_time = now
+    if now - path.bbr_round_time >= max(path.srtt, 1e-3):
+        path.bbr_round_time = now
+        _bbr_round_tick(path)
+    rtprop = path.bbr_rtprop if path.bbr_rtprop else max(path.srtt, 1e-3)
+    bdp = path.bbr_btl_bw * rtprop
+    if path.bbr_mode == "DRAIN":
+        if path.in_flight_bytes <= bdp + 1e-9:
+            path.bbr_mode = "PROBE_BW"
+            path.bbr_cycle_idx = 0
+            path.bbr_cycle_time = now
+            _bbr_set_gains(path)
+    elif path.bbr_mode == "PROBE_BW":
+        if now - path.bbr_cycle_time >= rtprop:
+            path.bbr_cycle_idx = (path.bbr_cycle_idx + 1) % len(BBR_PROBE_BW_GAINS)
+            path.bbr_cycle_time = now
+            _bbr_set_gains(path)
+    if (path.bbr_mode != "PROBE_RTT" and path.bbr_rtprop is not None
+            and now - path.bbr_rtprop_time > BBR_RT_PROP_WINDOW_S):
+        path.bbr_mode = "PROBE_RTT"
+        path.bbr_probe_rtt_end = now + BBR_PROBE_RTT_S
+        _bbr_set_gains(path)
+    if path.bbr_mode == "PROBE_RTT" and now >= path.bbr_probe_rtt_end:
+        path.bbr_mode = "PROBE_BW"
+        path.bbr_cycle_idx = 2
+        path.bbr_cycle_time = now
+        _bbr_set_gains(path)
+
+
+def _bbr_on_ack(path, acked: float, now: float, mss: int) -> None:
+    rtprop = path.bbr_rtprop if path.bbr_rtprop else max(path.srtt, 1e-3)
+    if path.bbr_btl_bw <= 0.0:                 # no rate sample yet: slow-start-like growth
+        path.cwnd += acked
+        return
+    bdp = path.bbr_btl_bw * rtprop
+    target = max(path.bbr_cwnd_gain * bdp, BBR_MIN_CWND_PACKETS * mss)
+    if path.bbr_mode == "PROBE_RTT":
+        target = BBR_MIN_CWND_PACKETS * mss
+    if now < path.bbr_recovery_until:          # packet conservation for one SRTT after a loss
+        if path.cwnd > target:
+            path.cwnd = target
+        return
+    if path.cwnd < target:
+        path.cwnd = min(path.cwnd + acked, target)
+    else:
+        path.cwnd = target
+
+
+def _bbr_pacing_rate(path) -> float:
+    if path.bbr_btl_bw > 0.0:
+        return max(path.bbr_pacing_gain * path.bbr_btl_bw, 1.0)
+    return path.bbr_pacing_gain * path.cwnd / max(path.srtt, 1e-3)
+
+
 class _PathCtl:
     __slots__ = ("path_id", "edges", "prop_s", "rev_s", "cwnd", "ssthresh", "in_flight", "in_flight_bytes",
                  "srtt", "rttvar", "rtt_min", "latest_rtt", "has_sample", "rto", "dupacks", "in_recovery",
                  "recover_seq", "last_cum", "recovery_start", "pto_count", "largest_acked", "next_wire",
                  "highest_sent", "retransmitted", "timer_token", "sent", "retrans", "loss", "timeouts",
                  "recoveries", "cwnd_sum", "cwnd_n", "max_cwnd", "wire_mode", "last_cum_wire", "flight_order",
-                 "tokens_bytes", "pacing_last_t", "rto_recover_to", "rto_next", "rtt_samples")
+                 "tokens_bytes", "pacing_last_t", "rto_recover_to", "rto_next", "rtt_samples",
+                 "cc", "cubic_wmax", "cubic_k", "cubic_epoch",
+                 "bbr_mode", "bbr_btl_bw", "bbr_bw_round_max", "bbr_bw_window", "bbr_round_time",
+                 "bbr_full_bw", "bbr_full_bw_cnt", "bbr_cycle_idx", "bbr_cycle_time", "bbr_probe_rtt_end",
+                 "bbr_pacing_gain", "bbr_cwnd_gain", "bbr_rtprop", "bbr_rtt_window", "bbr_rtprop_time",
+                 "bbr_recovery_until", "retx_pending", "ready_at")
 
     def __init__(self, path_id: int, edges: list[int], prop_s: float, rev_s: float, mss: int, spec: TransportFlowSpec):
         self.path_id = path_id
@@ -211,13 +372,37 @@ class _PathCtl:
         self.cwnd_sum = 0.0
         self.cwnd_n = 0
         self.max_cwnd = self.cwnd
+        # congestion-control state
+        self.cc = spec.cc
+        self.cubic_wmax = 0.0          # bytes; W_max of the last congestion event
+        self.cubic_k = 0.0             # seconds; time for W_cubic to climb back to W_max
+        self.cubic_epoch = 0.0
+        self.bbr_mode = "STARTUP"
+        self.bbr_btl_bw = 0.0          # bytes/s; windowed max of delivery-rate samples
+        self.bbr_bw_round_max = 0.0
+        self.bbr_bw_window: deque = deque(maxlen=10)
+        self.bbr_round_time = 0.0
+        self.bbr_full_bw = 0.0
+        self.bbr_full_bw_cnt = 0
+        self.bbr_cycle_idx = 0
+        self.bbr_cycle_time = 0.0
+        self.bbr_probe_rtt_end = -1.0
+        self.bbr_pacing_gain = BBR_HIGH_GAIN
+        self.bbr_cwnd_gain = BBR_HIGH_GAIN
+        self.bbr_rtprop = None
+        self.bbr_rtt_window: deque = deque()
+        self.bbr_rtprop_time = 0.0
+        self.bbr_recovery_until = 0.0   # packet-conservation window after a loss event
+        self.retx_pending: deque = deque()   # BBR: lost data seqs queued for paced retransmission
+        self.ready_at: float | None = None   # earliest pending SEND_READY pushed by pacing (dedupe)
 
 
 class _FlowState:
     __slots__ = ("spec", "flow_id", "packet_bytes", "app_bps", "paths", "path_edges", "wire_mode",
                  "next_seq", "unique_sent", "first_tx", "delivered", "latencies", "total_transmissions",
                  "retransmissions", "queue_drops", "rcv_nxt", "received", "in_order_count", "ack_pending",
-                 "pending_ack_path", "ack_token", "wire_seen", "wire_rcv_next", "rr_pointer")
+                 "pending_ack_path", "ack_token", "wire_seen", "wire_rcv_next", "rr_pointer",
+                 "delivered_bytes")
 
     def __init__(self, spec: TransportFlowSpec, path_edges: list[list[int]], path_ctls: list[_PathCtl]):
         self.spec = spec
@@ -242,6 +427,7 @@ class _FlowState:
         self.ack_pending = False
         self.pending_ack_path = 0
         self.ack_token = 0
+        self.delivered_bytes = 0        # cumulative newly-ACKed bytes (BBR delivery-rate samples)
         # wire-mode receiver state (per path)
         self.wire_seen: list[set[int]] = [set() for _ in path_edges]
         self.wire_rcv_next: list[int] = [0 for _ in path_edges]
@@ -271,6 +457,10 @@ class TransportSliceSimulator:
             seen.add(int(f.flow_id))
             if f.protocol not in ("tcp", "quic", "mpquic", "dtn"):
                 raise ValueError(f"unknown transport protocol {f.protocol!r}")
+            if f.cc not in ("reno", "cubic", "bbr"):
+                raise ValueError(f"unknown congestion control {f.cc!r}")
+            if f.protocol == "dtn" and f.cc != "reno":
+                raise ValueError("dtn has no congestion control; cc must be 'reno'")
             if not f.paths:
                 raise ValueError(f"flow {f.flow_id} has no path")
             if f.protocol in ("tcp", "quic", "dtn") and len(f.paths) != 1:
@@ -387,17 +577,19 @@ class TransportSliceSimulator:
                     fs.first_tx[seq_no] = now
             fs.total_transmissions += 1
             if fs.wire_mode:
-                path.in_flight[wire] = _Rec(seq_no, now, mss, retrans)
+                path.in_flight[wire] = _Rec(seq_no, now, mss, retrans, fs.delivered_bytes)
                 path.flight_order.append(wire)
             else:
                 rec = path.in_flight.get(seq_no)
                 if rec is None:
-                    path.in_flight[seq_no] = _Rec(seq_no, now, mss, retrans)
+                    path.in_flight[seq_no] = _Rec(seq_no, now, mss, retrans, fs.delivered_bytes)
                     path.in_flight_bytes += mss
                     path.flight_order.append(seq_no)
                 else:
                     rec.t_sent = now
                     rec.retrans = True
+                    rec.deliv = fs.delivered_bytes
+                    rec.pending = False
             if fs.wire_mode:
                 path.in_flight_bytes += mss
             if seq_no > path.highest_sent:
@@ -422,8 +614,11 @@ class TransportSliceSimulator:
         def refill_tokens(fs: _FlowState, p: _PathCtl, now: float) -> float:
             """Refill the pacing token bucket of one path; returns the current pacing rate in bytes/s."""
             spec = fs.spec
-            gain = spec.pacing_gain_ss if p.cwnd < p.ssthresh else spec.pacing_gain_ca
-            rate = gain * p.cwnd / max(p.srtt, 1e-3)
+            if p.cc == "bbr":
+                rate = _bbr_pacing_rate(p)       # pacing_gain * bottleneck-bandwidth estimate
+            else:
+                gain = spec.pacing_gain_ss if p.cwnd < p.ssthresh else spec.pacing_gain_ca
+                rate = gain * p.cwnd / max(p.srtt, 1e-3)
             dt = max(0.0, now - p.pacing_last_t)
             burst = float(spec.pacing_burst_packets * fs.packet_bytes)
             p.tokens_bytes = min(burst, p.tokens_bytes + rate * dt)
@@ -447,6 +642,12 @@ class TransportSliceSimulator:
                 if p.in_flight_bytes + mss <= p.cwnd + 1e-9 and p.tokens_bytes < mss - 1e-9:
                     waits.append((mss - p.tokens_bytes) / max(rates.get(p.path_id, 1e-9), 1e-9))
             return min(waits) if waits else None
+
+        def arm_ready(fs: _FlowState, p: _PathCtl, when: float) -> None:
+            """Schedule a path's paced SEND_READY; at most one pending wake-up per path."""
+            if p.ready_at is None or when < p.ready_at - 1e-12:
+                p.ready_at = when
+                push(when, "SEND_READY", (fs.flow_id,))
 
         def pick_path(fs: _FlowState, now: float, mss: int) -> _PathCtl | None:
             n = len(fs.paths)
@@ -493,6 +694,21 @@ class TransportSliceSimulator:
                 if path.rto_next <= path.rto_recover_to:
                     return
                 path.rto_recover_to = -1
+            if proto in ("tcp", "quic") and fs.paths[0].cc == "bbr" and fs.paths[0].retx_pending:
+                # BBR paces retransmissions through the same token bucket as new data (Linux TCP
+                # paces every segment); they are sent before any new data, also after end_s.
+                path = fs.paths[0]
+                rate = refill_tokens(fs, path, now) if pacing else 0.0
+                while path.retx_pending and path.in_flight_bytes + mss <= path.cwnd + 1e-9:
+                    if pacing and path.tokens_bytes < mss - 1e-9:
+                        wait = (mss - path.tokens_bytes) / max(rate, 1e-9)
+                        arm_ready(fs, path, now + max(wait, 1e-9))
+                        return
+                    if pacing:
+                        path.tokens_bytes -= mss
+                    send_packet(fs, path, now, path.retx_pending.popleft(), True)
+                if path.retx_pending:
+                    return          # cwnd full of pending retransmissions: no new data before them
             if now >= spec.end_s:
                 return
             if proto == "dtn":
@@ -518,7 +734,7 @@ class TransportSliceSimulator:
                     if pacing:
                         if path.tokens_bytes < mss - 1e-9:
                             wait = (mss - path.tokens_bytes) / max(rate, 1e-9)
-                            push(now + max(wait, 1e-9), "SEND_READY", (fid,))
+                            arm_ready(fs, path, now + max(wait, 1e-9))
                             break
                         path.tokens_bytes -= mss
                     send_packet(fs, path, now, s, False)
@@ -677,6 +893,8 @@ class TransportSliceSimulator:
                     rec = path.in_flight.pop(s)
                     path.in_flight_bytes -= rec.size
                     newly[s] = rec
+            if newly:
+                fs.delivered_bytes += sum(r.size for r in newly.values())
             cum_advanced = cum > path.last_cum
             if cum_advanced:
                 rec = newly.get(cum)
@@ -691,16 +909,30 @@ class TransportSliceSimulator:
                     path.rtt_min = min(path.rtt_min, rtt)
                     path.latest_rtt = rtt
                     path.rto = min(max(path.srtt + max(0.001, 4.0 * path.rttvar), spec.rto_min_s), spec.rto_max_s)
+                    if path.cc == "bbr":
+                        _bbr_rtt_sample(path, rtt, now)
                 path.last_cum = cum
                 if path.rto_recover_to >= 0:
                     if cum >= path.rto_recover_to:
                         path.rto_recover_to = -1
                     elif path.rto_next <= cum:
                         path.rto_next = cum + 1
+            if path.cc == "bbr" and newly:
+                # delivery-rate sample from the most recently sent packet that was acked
+                cand = None
+                for r_ in newly.values():
+                    if not r_.retrans and (cand is None or r_.t_sent > cand.t_sent):
+                        cand = r_
+                if cand is not None:
+                    _bbr_bandwidth_sample(path, fs, cand, now)
             # cwnd growth for data acknowledged out of the recovery period
             growth = sum(r.size for r in newly.values() if r.t_sent > path.recovery_start)
             if growth > 0:
-                if path.cwnd < path.ssthresh:
+                if path.cc == "cubic":
+                    _cubic_growth(path, growth, now, mss)
+                elif path.cc == "bbr":
+                    _bbr_on_ack(path, growth, now, mss)
+                elif path.cwnd < path.ssthresh:
                     path.cwnd += growth
                 else:
                     path.cwnd += mss * growth / max(path.cwnd, 1e-9)
@@ -722,23 +954,45 @@ class TransportSliceSimulator:
                 if sq > highest:
                     continue
                 rec = path.in_flight[sq]
+                if rec.pending:                      # already waiting for a paced retransmission
+                    continue
                 # at most one retransmission per RTT for a given sequence number
                 if now - rec.t_sent < rtt_gate:
                     continue
                 if acked_above(sq) >= 3:
                     lost.append((sq, rec))
             if lost:
+                defer = path.cc == "bbr" and bool(spec.pacing)
+                new_loss = any(rec.t_sent > path.recovery_start for _, rec in lost)
                 for sq, rec in lost:
-                    del path.in_flight[sq]
-                    path.in_flight_bytes -= rec.size
+                    if defer:
+                        rec.pending = True
+                        rec.t_sent = now                 # restart the one-retransmission-per-RTT gate
+                        path.retx_pending.append(sq)
+                    else:
+                        del path.in_flight[sq]
+                        path.in_flight_bytes -= rec.size
                 path.loss += len(lost)
-                if any(rec.t_sent > path.recovery_start for _, rec in lost):
+                if new_loss:
                     path.recovery_start = now
-                    path.ssthresh = max(path.cwnd * 0.5, 2.0 * mss)
-                    path.cwnd = path.ssthresh
+                    if path.cc == "cubic":
+                        _cubic_congestion_event(path, now, mss)
+                    elif path.cc == "reno":
+                        path.ssthresh = max(path.cwnd * 0.5, 2.0 * mss)
+                        path.cwnd = path.ssthresh
+                    # bbr: rate-based; a loss does not reduce the congestion window, but it ends
+                    # STARTUP (a full bottleneck queue) and enables one SRTT of packet conservation
+                    if path.cc == "bbr":
+                        path.bbr_recovery_until = now + max(path.srtt, 1e-3)
+                        if path.bbr_mode == "STARTUP":
+                            path.bbr_mode = "DRAIN"
+                            _bbr_set_gains(path)
                     path.recoveries += 1
-                for sq, _ in lost:
-                    send_packet(fs, path, now, sq, True)
+                if not defer:
+                    for sq, _ in lost:
+                        send_packet(fs, path, now, sq, True)
+            if path.cc == "bbr" and newly:
+                _bbr_advance(path, now)
             arm_timer(fs, path, now, reset=bool(cum_advanced or lost))
             try_send_all(fs.flow_id, now)
 
@@ -766,6 +1020,7 @@ class TransportSliceSimulator:
                         newly[w] = rec
             if not newly:
                 return
+            fs.delivered_bytes += sum(r.size for r in newly.values())
             largest = max(max(newly.keys()), cum)
             rec = newly.get(largest)
             if rec is None:
@@ -781,11 +1036,19 @@ class TransportSliceSimulator:
                 path.rtt_min = min(path.rtt_min, rtt)
                 path.latest_rtt = rtt
                 path.rto = min(max(path.srtt + max(0.001, 4 * path.rttvar), spec.rto_min_s), spec.rto_max_s)
+                if path.cc == "bbr":
+                    _bbr_rtt_sample(path, rtt, now)
             if largest > path.largest_acked:
                 path.largest_acked = largest
+            if path.cc == "bbr":
+                _bbr_bandwidth_sample(path, fs, rec, now)
             acked_growth = sum(r.size for r in newly.values() if r.t_sent > path.recovery_start)
             if acked_growth > 0:
-                if path.cwnd < path.ssthresh:
+                if path.cc == "cubic":
+                    _cubic_growth(path, acked_growth, now, mss)
+                elif path.cc == "bbr":
+                    _bbr_on_ack(path, acked_growth, now, mss)
+                elif path.cwnd < path.ssthresh:
                     path.cwnd += acked_growth
                 else:
                     path.cwnd += mss * acked_growth / max(path.cwnd, 1e-9)
@@ -810,11 +1073,26 @@ class TransportSliceSimulator:
                 path.loss += len(lost)
                 if any(r.t_sent > path.recovery_start for _, r in lost):
                     path.recovery_start = now
-                    path.cwnd = max(path.cwnd * 0.5, spec.min_cwnd_packets * mss)
-                    path.ssthresh = path.cwnd
+                    if path.cc == "cubic":
+                        _cubic_congestion_event(path, now, mss)
+                    elif path.cc == "reno":
+                        path.cwnd = max(path.cwnd * 0.5, spec.min_cwnd_packets * mss)
+                        path.ssthresh = path.cwnd
+                    # bbr: rate-based; a loss does not reduce the congestion window, but it ends
+                    # STARTUP (a full bottleneck queue) and enables one SRTT of packet conservation
+                    if path.cc == "bbr":
+                        path.bbr_recovery_until = now + max(path.srtt, 1e-3)
+                        if path.bbr_mode == "STARTUP":
+                            path.bbr_mode = "DRAIN"
+                            _bbr_set_gains(path)
                     path.recoveries += 1
                 for _, r in lost:
-                    send_packet(fs, path, now, r.seq, True)
+                    if path.cc == "bbr" and spec.pacing:
+                        path.retx_pending.append(r.seq)
+                    else:
+                        send_packet(fs, path, now, r.seq, True)
+            if path.cc == "bbr":
+                _bbr_advance(path, now)
             path.pto_count = 0
             arm_timer(fs, path, now, reset=True)
             try_send_all(fs.flow_id, now)
@@ -832,7 +1110,10 @@ class TransportSliceSimulator:
                 path.timeouts += 1
                 mss = fs.packet_bytes
                 flight = path.in_flight_bytes
-                path.ssthresh = max(flight * 0.5, 2.0 * mss)
+                if path.cc == "cubic":
+                    _cubic_congestion_event(path, now, mss)   # beta decrease + W_max update
+                else:
+                    path.ssthresh = max(flight * 0.5, 2.0 * mss)
                 path.cwnd = 1.0 * mss  # RFC 5681: restart with 1 MSS after an RTO
                 path.dupacks = 0
                 path.in_recovery = False
@@ -915,6 +1196,9 @@ class TransportSliceSimulator:
                 on_ack_timer(fid, tok, t)
             elif kind == "SEND_READY":
                 (fid,) = payload
+                for p in flow_by_id[fid].paths:
+                    if p.ready_at is not None and t >= p.ready_at - 1e-12:
+                        p.ready_at = None
                 try_send_all(fid, t)
 
         # ---- summaries ---------------------------------------------------------------------
@@ -947,7 +1231,7 @@ class TransportSliceSimulator:
             buffer_delay_pct = (100.0 * (rtt_mean_ms - rtt_min_ms) / rtt_min_ms) if (rtt_all and rtt_min_ms > 0) else 0.0
             transfer_eff = (1.0 - fs.retransmissions / fs.total_transmissions) if fs.total_transmissions else 1.0
             flows_out.append({
-                "flow_id": int(f.flow_id), "protocol": f.protocol, "scheduler": f.scheduler,
+                "flow_id": int(f.flow_id), "protocol": f.protocol, "cc": f.cc, "scheduler": f.scheduler,
                 "n_paths": len(fs.paths), "packet_bytes": mss,
                 "app_rate_gbps": float(f.app_rate_gbps), "start_s": float(f.start_s), "end_s": float(f.end_s),
                 "unique_sent": unique_sent, "delivered": delivered,

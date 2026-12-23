@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Parse the L4 replay results collected on the root host (iperf3 JSON + ss TCP-info traces).
+
+Input : results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/raw/
+          iperf3_<cc>_gap<g>_r<rep>.json   -- iperf3 -c ... -t 2 -w 1M --json
+          traj_<cc>_gap<g>.txt             -- `ss -tin` samples every ~50 ms during a run
+Output: l4_reps.csv, l4_summary.csv, l4_cwnd_trajectory.csv, l4_summary.json (same directory)
+
+Conventions:
+  sent_mbps     = iperf3 end.sum_sent.bits_per_second / 1e6    (bytes written to the socket / 2 s)
+  recv_mbps     = iperf3 end.sum_received.bits_per_second / 1e6 (counted at the server during 2 s)
+  retrans_ratio = retransmits / (retransmits + sent_bytes / mss)   (iperf3 retransmits, TCP_INFO)
+  cwnd_pkts     = ss "cwnd:" (could be a huge value when ssthresh is unset; reported as-is)
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+from pathlib import Path
+
+P3_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_DIR = P3_ROOT / "results_l4_replay" / "s1_maxdemand_gap0.25" / "host_run_2026-12-23"
+BOTTLENECK_KBIT = 57444.0   # hop 6 (egress GS) residual from manifest.json
+
+
+def _parse_reps(raw: Path):
+    rows = []
+    for f in sorted(raw.glob("iperf3_*.json")):
+        m = re.match(r"iperf3_(?P<cc>[a-z]+)_gap(?P<gap>[\d.]+)_r(?P<rep>\d+)\.json", f.name)
+        if not m:
+            continue
+        d = json.loads(f.read_text())
+        e = d.get("end", {})
+        s, r = e.get("sum_sent", {}), e.get("sum_received", {})
+        mss = d.get("start", {}).get("tcp_mss_default") or 1448
+        ints = [it["sum"]["bits_per_second"] / 1e6 for it in d.get("intervals", [])]
+        retr = int(s.get("retransmits", 0) or 0)
+        segs = s.get("bytes", 0) / mss
+        rows.append({
+            "cc": m.group("cc"), "gap_s": float(m.group("gap")), "rep": int(m.group("rep")),
+            "seconds": round(float(s.get("seconds", 0.0)), 4),
+            "sent_bytes": int(s.get("bytes", 0)), "sent_mbps": round(s.get("bits_per_second", 0.0) / 1e6, 3),
+            "recv_bytes": int(r.get("bytes", 0)), "recv_mbps": round(r.get("bits_per_second", 0.0) / 1e6, 3),
+            "retransmits": retr, "mss": int(mss),
+            "retrans_ratio": round(retr / (retr + segs), 5) if (retr + segs) > 0 else 0.0,
+            "int1_mbps": round(ints[0], 2) if len(ints) > 0 else 0.0,
+            "int2_mbps": round(ints[1], 2) if len(ints) > 1 else 0.0,
+        })
+    return rows
+
+
+def _mean_sd(xs):
+    if not xs:
+        return 0.0, 0.0
+    m = sum(xs) / len(xs)
+    if len(xs) < 2:
+        return m, 0.0
+    sd = (sum((x - m) ** 2 for x in xs) / (len(xs) - 1)) ** 0.5
+    return m, sd
+
+
+def _summarise(reps):
+    out = []
+    keys = sorted({(r["cc"], r["gap_s"]) for r in reps})
+    for cc, gap in keys:
+        sel = [r for r in reps if r["cc"] == cc and r["gap_s"] == gap]
+        row = {"cc": cc, "gap_s": gap, "n_reps": len(sel), "bottleneck_mbps": BOTTLENECK_KBIT / 1000.0}
+        for col in ("sent_mbps", "recv_mbps", "retransmits", "retrans_ratio", "int1_mbps", "int2_mbps"):
+            m, sd = _mean_sd([float(r[col]) for r in sel])
+            row[f"{col}_mean"] = round(m, 4)
+            if col not in ("int1_mbps", "int2_mbps"):
+                row[f"{col}_sd"] = round(sd, 4)
+        row["sent_frac_of_bottleneck"] = round(row["sent_mbps_mean"] / row["bottleneck_mbps"], 4)
+        out.append(row)
+    return out
+
+
+_SOCK_START = re.compile(r"(?=0 \d+ 10\.0\.0\.1:\d+ 10\.0\.6\.2:5201)")
+
+
+def _parse_traj(raw: Path):
+    rows = []
+    for f in sorted(raw.glob("traj_*.txt")):
+        m = re.match(r"traj_(?P<cc>[a-z]+)_gap(?P<gap>[\d.]+)\.txt", f.name)
+        if not m:
+            continue
+        cc, gap = m.group("cc"), float(m.group("gap"))
+        for line in f.read_text().splitlines():
+            tm = re.search(r"T=([\d.]+)", line)
+            if not tm:
+                continue
+            best, best_cwnd = None, -1
+            for seg in _SOCK_START.split(line):
+                cw = re.search(r" cwnd:(\d+)", seg)
+                if cw and int(cw.group(1)) > best_cwnd:
+                    best, best_cwnd = seg, int(cw.group(1))
+            if best is None:
+                continue
+            g = lambda pat: re.search(pat, best)
+            def num(pat, cast=float):
+                mm = g(pat)
+                return cast(mm.group(1)) if mm else None
+            rows.append({
+                "cc": cc, "gap_s": gap, "t_s": float(tm.group(1)),
+                "cwnd_pkts": best_cwnd, "ssthresh_pkts": num(r" ssthresh:(\d+)", int),
+                "rtt_ms": num(r" rtt:([\d.]+)"), "unacked": num(r" unacked:(\d+)", int),
+                "retrans": num(r" retrans:(\d+)/", int) or 0, "lost": num(r" lost:(\d+)", int) or 0,
+                "pacing_mbps": (num(r" pacing_rate (\d+)bps") or 0.0) / 1e6,
+                "delivery_mbps": (num(r" delivery_rate (\d+)bps") or 0.0) / 1e6,
+            })
+    return rows
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="parse_l4_replay.py")
+    ap.add_argument("--dir", default=str(DEFAULT_DIR))
+    a = ap.parse_args(argv)
+    d = Path(a.dir)
+    raw = d / "raw"
+    reps = _parse_reps(raw)
+    summary = _summarise(reps)
+    traj = _parse_traj(raw)
+
+    def write_csv(path, rows):
+        if not rows:
+            return
+        with open(path, "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            w.writeheader(); w.writerows(rows)
+
+    write_csv(d / "l4_reps.csv", reps)
+    write_csv(d / "l4_summary.csv", summary)
+    write_csv(d / "l4_cwnd_trajectory.csv", traj)
+    (d / "l4_summary.json").write_text(json.dumps({"bottleneck_mbps": BOTTLENECK_KBIT / 1000.0,
+                                                    "reps": reps, "summary": summary}, indent=2), encoding="utf-8")
+    print(f"reps={len(reps)} summary={len(summary)} traj_samples={len(traj)} -> {d}")
+    hdr = f"{'cc':<6}{'gap':>5}{'sent Mbps':>10}{'recv Mbps':>10}{'retr':>8}{'int1':>8}{'int2':>8}"
+    print(hdr)
+    for r in summary:
+        print(f"{r['cc']:<6}{r['gap_s']:5.2f}{r['sent_mbps_mean']:10.2f}{r['recv_mbps_mean']:10.2f}"
+              f"{r['retransmits_mean']:8.1f}{r['int1_mbps_mean']:8.1f}{r['int2_mbps_mean']:8.1f}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

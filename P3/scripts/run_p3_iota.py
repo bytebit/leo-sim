@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""P3-iota: L4 replay (real Linux TCP CUBIC/BBR/Reno) vs K3 abstraction + CUBIC/BBR abstractions.
+
+K3 side: slice s1_maxdemand (cap_scale 1e-3), 2 s flows, 4 s window, pacing on; protocol tcp/quic x
+cc reno/cubic/bbr x gap {0, 0.25 s at t=0.5 s on the egress GS hop (same placement as gamma)}.
+
+L4 side: results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/l4_summary.csv (iperf3 3.5,
+kernel 4.18 tcp_cubic/tcp_bbr/tcp_reno, same netem path, 3 reps per condition; produced by
+scripts/parse_l4_replay.py from the raw iperf3 JSON + ss traces collected on the root host).
+
+Sub-commands: run <variant>, all [--budget-s S], aggregate.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+import time
+from dataclasses import replace
+from pathlib import Path
+
+P3_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(P3_ROOT))
+sys.path.insert(0, str(P3_ROOT.parent / "P2"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from leo_p3.slice_builder import link_specs_from_spec, load_spec, probe_epoch_min_residual
+from leo_p3.transport_engine import TransportFlowSpec, TransportSliceSimulator
+from run_p3_beta import SLICES, _spec_path
+
+IOTA_DIR = P3_ROOT / "results_iota"
+L4_DIR = P3_ROOT / "results_l4_replay" / "s1_maxdemand_gap0.25" / "host_run_2026-12-23"
+PACKET_BYTES = 1200
+
+CFG = {"slice": "s1_maxdemand", "active_s": 2.0, "window_s": 4.0, "gap_start_s": 0.5,
+       "gaps": [0.0, 0.25], "protocols": ("tcp", "quic"), "ccs": ("reno", "cubic", "bbr")}
+
+COLUMNS = ["experiment", "variant", "protocol", "cc", "gap_s", "gap_start_s", "bottleneck_gbps",
+           "unique_sent", "delivered", "delivery_ratio", "retransmissions", "retransmission_ratio",
+           "queue_drops", "goodput_gbps", "latency_ms_p50", "latency_ms_p95", "latency_ms_p99",
+           "rtt_ms_p50", "rtt_ms_p95", "buffer_delay_pct", "transfer_efficiency",
+           "avg_cwnd_packets", "max_cwnd_packets", "final_cwnd_packets", "timeouts", "recoveries",
+           "wall_time_s"]
+
+
+def _gap_label(gap: float) -> str:
+    return "nogap" if gap <= 0 else f"gap{gap:g}"
+
+
+def _variants():
+    return [f"{p}_{cc}_{_gap_label(g)}" for p in CFG["protocols"] for cc in CFG["ccs"] for g in CFG["gaps"]]
+
+
+def run_variant(variant: str) -> dict:
+    proto, cc, gap_label = variant.split("_", 2)
+    gap = 0.0 if gap_label == "nogap" else float(gap_label[3:])
+    spec = load_spec(_spec_path(CFG["slice"]))
+    scale = float(SLICES[CFG["slice"]]["cap_scale"])
+    bottleneck = probe_epoch_min_residual(spec, 0.0) * scale
+    path = [int(e) for e in spec["path"]]
+    links = link_specs_from_spec(spec, cap_scale=scale)
+    if gap > 0:
+        links = [replace(ls, outages=[(CFG["gap_start_s"], CFG["gap_start_s"] + gap)]) if ls.link_id == path[-1] else ls
+                 for ls in links]
+    flow = TransportFlowSpec(flow_id=0, paths=[path], protocol=proto, start_s=0.0, end_s=float(CFG["active_s"]),
+                             packet_bytes=PACKET_BYTES, pacing=True, cc=cc)
+    t0 = time.perf_counter()
+    summary = TransportSliceSimulator(links, [flow], float(CFG["window_s"])).run()
+    wall = time.perf_counter() - t0
+    f = summary["flows"][0]
+    p = f["paths"][0]
+    row = {"experiment": "k3", "variant": variant, "protocol": proto, "cc": cc, "gap_s": gap,
+           "gap_start_s": CFG["gap_start_s"], "bottleneck_gbps": bottleneck,
+           "unique_sent": f["unique_sent"], "delivered": f["delivered"], "delivery_ratio": f["delivery_ratio"],
+           "retransmissions": f["retransmissions"], "retransmission_ratio": f["retransmission_ratio"],
+           "queue_drops": f["queue_drops"], "goodput_gbps": f["goodput_gbps"],
+           "latency_ms_p50": f["latency_ms_p50"], "latency_ms_p95": f["latency_ms_p95"],
+           "latency_ms_p99": f["latency_ms_p99"],
+           "rtt_ms_p50": f["rtt_ms_p50"], "rtt_ms_p95": f["rtt_ms_p95"],
+           "buffer_delay_pct": f["buffer_delay_pct"], "transfer_efficiency": f["transfer_efficiency"],
+           "avg_cwnd_packets": p["avg_cwnd_packets"], "max_cwnd_packets": p["max_cwnd_packets"],
+           "final_cwnd_packets": p["final_cwnd_packets"],
+           "timeouts": sum(x["timeouts"] for x in f["paths"]),
+           "recoveries": sum(x["recoveries"] for x in f["paths"]), "wall_time_s": wall}
+    out = IOTA_DIR / "k3"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{variant}.summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / f"{variant}.row.json").write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding="utf-8")
+    return row
+
+
+def _done(variant: str) -> Path:
+    return IOTA_DIR / "k3" / f"{variant}.row.json"
+
+
+def cmd_run(a) -> int:
+    row = run_variant(a.variant)
+    print(f"[k3] {row['variant']:<22} gp={row['goodput_gbps']:.4f} deliv={row['delivery_ratio']:.4f} "
+          f"retr={row['retransmission_ratio']:.4f} p95={row['latency_ms_p95']:.1f} t/o={row['timeouts']} "
+          f"rec={row['recoveries']} wall={row['wall_time_s']:.2f}s")
+    return 0
+
+
+def cmd_all(a) -> int:
+    t0 = time.perf_counter()
+    variants = _variants()
+    todo = [v for v in variants if not _done(v).exists()]
+    print(f"[all] {len(variants) - len(todo)}/{len(variants)} runs already done; {len(todo)} pending", flush=True)
+    for v in todo:
+        if a.budget_s > 0 and time.perf_counter() - t0 > a.budget_s:
+            print(f"[all] budget reached after {time.perf_counter() - t0:.1f}s; re-run to continue", flush=True)
+            return 3
+        row = run_variant(v)
+        print(f"[all] {v:<22} gp={row['goodput_gbps']:.4f} deliv={row['delivery_ratio']:.4f} "
+              f"retr={row['retransmission_ratio']:.4f} p95={row['latency_ms_p95']:.1f} ({row['wall_time_s']:.2f}s)", flush=True)
+    if any(not _done(v).exists() for v in variants):
+        print("[all] MORE", flush=True)
+        return 3
+    return cmd_aggregate(a)
+
+
+def _fmt_gp(x) -> float:
+    try:
+        return round(float(x), 4)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def cmd_aggregate(a) -> int:
+    rows = [json.loads(_done(v).read_text()) for v in _variants() if _done(v).exists()]
+    with open(IOTA_DIR / "iota_k3.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=COLUMNS)
+        w.writeheader(); w.writerows(rows)
+    (IOTA_DIR / "iota_k3.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # ---- L4 vs K3 (TCP rows; L4 = iperf3 on the same slice / gap) --------------------------------
+    l4_path = L4_DIR / "l4_summary.csv"
+    comp = []
+    if l4_path.exists():
+        l4 = list(csv.DictReader(open(l4_path, encoding="utf-8")))
+        k3 = {(r["cc"], round(float(r["gap_s"]), 2)): r for r in rows if r["protocol"] == "tcp"}
+        for r in l4:
+            key = (r["cc"], round(float(r["gap_s"]), 2))
+            k = k3.get(key)
+            if k is None:
+                continue
+            comp.append({
+                "cc": r["cc"], "gap_s": key[1],
+                "l4_sent_mbps": round(float(r["sent_mbps_mean"]), 2),
+                "l4_recv_mbps": round(float(r["recv_mbps_mean"]), 2),
+                "l4_retransmits_mean": round(float(r["retransmits_mean"]), 1),
+                "l4_retrans_ratio": round(float(r["retrans_ratio_mean"]), 4),
+                "l4_int1_mbps": round(float(r["int1_mbps_mean"]), 1),
+                "l4_int2_mbps": round(float(r["int2_mbps_mean"]), 1),
+                "k3_goodput_gbps": _fmt_gp(k["goodput_gbps"]),
+                "k3_goodput_mbps": round(float(k["goodput_gbps"]) * 1000.0, 2),
+                "k3_delivery_ratio": _fmt_gp(k["delivery_ratio"]),
+                "k3_retransmission_ratio": _fmt_gp(k["retransmission_ratio"]),
+                "k3_queue_drops": k["queue_drops"],
+                "k3_timeouts": k["timeouts"], "k3_recoveries": k["recoveries"],
+                "k3_latency_ms_p95": round(float(k["latency_ms_p95"]), 1),
+                "k3_rtt_ms_p95": round(float(k["rtt_ms_p95"]), 1),
+                "k3_buffer_delay_pct": round(float(k["buffer_delay_pct"]), 1),
+                "k3_avg_cwnd_packets": round(float(k["avg_cwnd_packets"]), 1),
+                "k3_max_cwnd_packets": round(float(k["max_cwnd_packets"]), 1),
+                "k3_final_cwnd_packets": round(float(k["final_cwnd_packets"]), 1),
+                "k3_transfer_efficiency": round(float(k["transfer_efficiency"]), 4),
+                "l4_over_k3_goodput": round(float(r["sent_mbps_mean"]) / max(float(k["goodput_gbps"]) * 1000.0, 1e-9), 3),
+            })
+        with open(IOTA_DIR / "iota_l4_vs_k3.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(comp[0].keys()))
+            w.writeheader(); w.writerows(comp)
+        (IOTA_DIR / "iota_l4_vs_k3.json").write_text(json.dumps(comp, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"{'variant':<22}{'gp':>8}{'deliv':>7}{'retr':>7}{'p95':>8}{'t/o':>4}{'rec':>4}")
+    for r in rows:
+        print(f"{r['variant']:<22}{r['goodput_gbps']:8.4f}{r['delivery_ratio']:7.3f}{r['retransmission_ratio']:7.3f}"
+              f"{r['latency_ms_p95']:8.1f}{r['timeouts']:4d}{r['recoveries']:4d}")
+    if comp:
+        print(f"\n{'cc':<6}{'gap':>5}{'L4 sent':>9}{'L4 recv':>9}{'K3 gp':>8}{'L4/K3':>7}{'L4 retr%':>9}{'K3 retr%':>9}")
+        for c in comp:
+            print(f"{c['cc']:<6}{c['gap_s']:5.2f}{c['l4_sent_mbps']:9.1f}{c['l4_recv_mbps']:9.1f}"
+                  f"{c['k3_goodput_mbps']:8.1f}{c['l4_over_k3_goodput']:7.2f}{100*c['l4_retrans_ratio']:9.1f}"
+                  f"{100*c['k3_retransmission_ratio']:9.1f}")
+    print(f"[aggregate] wrote {IOTA_DIR / 'iota_k3.csv'} ({len(rows)} rows)"
+          + (f", {IOTA_DIR / 'iota_l4_vs_k3.csv'} ({len(comp)} rows)" if comp else ""))
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="run_p3_iota.py")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run"); r.add_argument("--variant", required=True); r.set_defaults(func=cmd_run)
+    a = sub.add_parser("all"); a.add_argument("--budget-s", dest="budget_s", type=float, default=0.0)
+    a.set_defaults(func=cmd_all)
+    sub.add_parser("aggregate").set_defaults(func=cmd_aggregate)
+    args = p.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

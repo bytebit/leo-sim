@@ -4,7 +4,7 @@
 
 真实 TLE 拓扑与接触区间（P1）→ 流级路由（P2，*K2*）→ 分组级切片，含 CBR / TCP-SACK / QUIC / MPQUIC / DTN 抽象（P3，*K3*），并附带本地 Web 控制台。
 
-> 研究原型 —— 2026 年 12 月，α–η 增量。P1 12 项测试 · P2 8 项测试 · P3 32 项测试（全部通过）。
+> 研究原型 —— 2026 年 12 月，α–ι 增量。P1 12 项测试 · P2 8 项测试 · P3 36 项测试（全部通过）。
 
 [English](README.md) | **简体中文**
 
@@ -44,13 +44,15 @@ P1/        轨道与拓扑内核：TLE/SGP4、Walker、终端受限 ISL、接触
            CLI + HTTP 查询 API + 静态看板                       （leo_sim，12 项测试）
 P2/        K2 流级引擎：6 种路由基线、流体队列、故障注入、
            P2-beta（共享 GS 容量、IPF 流量、CGR-lite）          （leo_p2，8 项测试）
-P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 η） + Web 控制台
+P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 ι） + Web 控制台
            α（CBR）· β（TCP/QUIC/MPQUIC）· γ（中断/DTN/公平性）· δ（相位/参数）
            · ε/ζ（P1 接触间隙驱动，前缀与完整目录）
-           · η（全目录间隙事件集成 + bootstrap 95% CI）       （leo_p3，32 项测试）
+           · η（全目录间隙事件集成 + bootstrap 95% CI）· θ（ISTN 指标、L4 回放生成器）
+           · ι（root 主机实测 L4 回放 vs K3；CUBIC/BBR 拥塞控制抽象）
+                                                              （leo_p3，36 项测试）
 learn/    初学者学习区（中文）：9 章正文、9 个 Lab、约 140 词术语表
 P1/configs, P2/configs            场景 YAML（s0 smoke、s1 1.6k、s4 50k、s5 100k、s6 TLE 等）
-P3/scripts                        可续跑的实验驱动（alpha … eta）
+P3/scripts                        可续跑的实验驱动（alpha … iota）
 P3/leo_p3/webapp.py, webui.html   本地 Web 控制台
 P3/docs/, P2/docs/                阶段报告与操作指南（中文）
 用户手册.md                        全系统使用手册（中文）
@@ -71,7 +73,7 @@ python3 -m pip install -r P1/requirements.txt        # P2 使用同一组依赖
 
 (cd P1 && python3 -m pytest -q)                      # 12 passed
 (cd P2 && python3 -m pytest -q)                      # 8 passed
-(cd P3 && python3 -m pytest -q)                      # 32 passed
+(cd P3 && python3 -m pytest -q)                      # 36 passed
 ```
 
 ### 运行三层
@@ -88,6 +90,7 @@ cd P3
 python3 scripts/run_p3_beta.py build && python3 scripts/run_p3_beta.py all       # 18 次运行，约 45 s
 python3 scripts/run_p3_gamma.py all                                             # 16 次运行，约 15 s
 python3 scripts/run_p3_epsilon.py build && python3 scripts/run_p3_epsilon.py all  # TLE 接触间隙，约 10 s
+python3 scripts/run_p3_iota.py all --budget-s 30   # CUBIC/BBR 抽象 + 与 L4 实测对照（需要 host_run 数据）
 python3 -m leo_p3.webapp --port 8765   # 浏览器打开 http://127.0.0.1:8765/
 ```
 
@@ -110,6 +113,8 @@ python3 -m leo_p3.webapp --port 8765   # 浏览器打开 http://127.0.0.1:8765/
 | **ε** | P1 接触间隙驱动中断，5,952 颗前缀 TLE 切片 | 10 | 约 10 s（另加 build） |
 | **ζ** | 完整 10,532 颗目录接触间隙 + resume 变体 | 10 | 约 10 s（另加 23 s build） |
 | **η** | 全目录接触间隙事件集成：按间隙长度分层 18 事件 × TCP/QUIC/DTN + bootstrap 95% CI | 54 | 约 3 分钟（分段） |
+| **θ** | ISTN 风格传输指标（进入每个传输汇总）+ L4 回放生成器（`tc/netem` + `ip netns` 脚本） | — | — |
+| **ι** | 在 root 主机执行 L4 回放（iperf3 cubic/BBR/Reno × 有无中断 × 3）并与 K3 对照；CUBIC/BBR 抽象 | 18 次 L4 + 12 次 K3 | L4 主机约 1 分钟；K3 约 40 s |
 
 几个能体现“机制级结论”的数字：
 
@@ -117,6 +122,7 @@ python3 -m leo_p3.webapp --port 8765   # 浏览器打开 http://127.0.0.1:8765/
 - **共享瓶颈下的传输（β）。** 在 1.5–3 s 的短传输中，pacing 后的 TCP/QUIC goodput 只有瓶颈的 30–61%：慢启动超调 → 减半 → 拥塞避免在流结束前爬不回 BDP；pacing × 缓冲深度的交互会让排序在两条切片间翻转；MPQUIC 聚合在 `s1_maxdemand` 上达到 0.068 Gbps（单路径 0.035）。
 - **接触间隙主导结局（γ–ζ）。** 25–35 s 的接触间隙（来自 P1 TLE 接触表）下，TCP/QUIC 只能发出间隙前的数据、恢复缓慢（RTO 清空 scoreboard；QUIC 的 PTO 不缩窗，但延迟 ACK 会把 srtt 抬高）；DTN 在保管存储足够时 100% 送达、零丢包，代价是时延整体平移；CBR 丢失 74%。完整目录与仅前缀目录的结论还会再次反转（见 PB 论文）。
 - **带置信区间的间隙集成（η）。** 18 个 OD 互不重复的接触间隙事件（15/25/35 s 各 6 个）：DTN 100% 送达（goodput = 50 Mbps 瓶颈、零丢包）；QUIC 100% 送达但平均重传率 42%、超时 27 次；TCP 有 16.7% 的事件送达 < 1（间隙后恢复未完成），重传率 34%。TCP/QUIC 的 goodput CI 完全重叠（0.0029–0.0051 Gbps）——差异在送达尾部、重传与超时上。
+- **L4 回放 vs K3，以及 CUBIC/BBR 抽象（θ–ι）。** 生成的 7 跳回放（瓶颈 57.4 Mbps、RTT 36 ms、0.5 s 起 0.25 s 中断）在 root 主机上实测（AlmaLinux 8、内核 4.18、iperf3 3.5、`ss` cwnd 轨迹）。Linux TCP：无中断时 cubic/reno/bbr 发送 56.8/56.8/56.9 Mbps、0 重传；有中断时 33.8/36.7/39.7 Mbps。K3 新增的 `cc` 选项给出 36.0/36.9/52.3 Mbps（无中断）、24.6/12.2/43.2 Mbps（有中断）：BBR 与 Linux 最接近（1.09× / 0.92×）；Reno/CUBIC 只有 Linux 的约 65%，因为 K3 的慢启动只能靠丢包退出（无 HyStart）；K3-CUBIC 在有中断时是 K3-Reno 的 2 倍。`TransportFlowSpec.cc = reno | cubic | bbr`（CUBIC：RFC 8312 β=0.7 / W_cubic / fast convergence；BBR：STARTUP→DRAIN→PROBE_BW→PROBE_RTT、带宽 + RTprop 估计、pacing = gain × btl_bw、重传也 pacing）。
 - **RTO/PTO 细节很重要。** TCP-SACK 恢复按 RFC 6675 风格清空 scoreboard 后顺序慢启动；QUIC 的 PTO 上限（`pto_max_interval_s`）在探测频率与开销间权衡——两者都有测试覆盖。
 
 ---
@@ -133,13 +139,13 @@ python3 -m leo_p3.webapp --port 8765   # 浏览器打开 http://127.0.0.1:8765/
 
 LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段报告中有详细说明）：
 
-- 暂无真实内核协议栈——传输层是切片级抽象（不与线上协议兼容）；下一步计划做 L4 回放切片（`tc/netem` + Linux TCP CUBIC/BBR + quiche）。
+- 模拟器内没有真实内核协议栈——传输层是切片级抽象（不与线上协议兼容）。外部 L4 回放（`tc/netem` + `ip netns` + iperf3；Linux TCP CUBIC/BBR/Reno）已在 root 主机上对同一 slice 实际执行（见 ι）；QUIC（`quiche`）回放尚未执行。
 - 背景流量是流体，只有切片上的前景流是分组级。为在单机上把 BDP 控制到可算范围，传输实验对容量与背景同乘 `cap_scale`（例如 1e-3 → 57 Mbps 瓶颈、BDP 217 分组）；同一切片内的比较是相对的。
 - 链路容量是配置速率：没有 RF/SNR/Doppler/天气链路预算，没有能量/热模型，也没有 5G NTN 的 RAN。
 - 已发表的表（α–ζ）大多是单次确定性运行；η 的间隙事件集成（bootstrap 95% CI）与路由侧的需求扰动集成（t 区间）是第一批不确定度量化。实测校准（Starlink / WetLinks）仍在路线图上。
 - K3 切片内不建模路由重收敛；拓扑动态通过 K2 的 epoch 变化与 `LinkSpec.outages` 进入。
 
-**路线图。** 在有权限的机器上执行生成的 L4 回放（`P3/scripts/l4_replay_gen.py` → `tc/netem` + `ip netns` + iperf3 / quiche）并与抽象模型对照校准 → K3 内 CUBIC/BBR 抽象 → 接触计划 / CGR-TEG 路由与 15 s 切换周期模型 → 链路预算/Doppler → 实测校准 → `CITATION.cff`。
+**路线图。** 把 L4 回放扩展到 QUIC（`quiche`），并在 K3 内补 HyStart（延迟型慢启动退出）——这是目前与 Linux 最大的差距 → 接触计划 / CGR-TEG 路由与 15 s 切换周期模型 → 链路预算/Doppler → 实测校准 → `CITATION.cff`。
 
 ---
 
@@ -149,7 +155,7 @@ LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段
 |---|---|
 | [`learn/`](learn/README.md) | 初学者学习区（中文）：9 章正文、9 个 Lab、术语表——刚接触 LEO 从这里开始 |
 | [`用户手册.md`](用户手册.md) | 全系统使用手册：环境、P1/P2/P3 用法、参数、结果字段、FAQ、扩展指南 |
-| [`P3/docs/`](P3/docs/) | 八份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md)、[`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md)、[`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md) |
+| [`P3/docs/`](P3/docs/) | 十份阶段报告：[`P3_阶段报告.md`](P3/docs/P3_阶段报告.md)（α）、[`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md)、[`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md)、[`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md)、[`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md)、[`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md)、[`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md)、[`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md)、[`P3_iota_阶段报告.md`](P3/docs/P3_iota_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md)、[`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md)、[`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
 | [`LEO仿真系统设计目标与用户需求_调研.md`](LEO仿真系统设计目标与用户需求_调研.md) | 文献与标准调研：6 类用户、12 条设计目标 G1–G12、与 Hypatia / StarryNet / xeoverse / RHONE / LEOCraft / StarPerf 的能力矩阵、差距分析（20 条出处） |
 | `P1/README.md`、`P2/README.md`、`P3/README.md` | 各层 README，含命令与结果摘要 |

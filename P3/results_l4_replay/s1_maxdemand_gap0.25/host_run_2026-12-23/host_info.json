@@ -1,0 +1,30 @@
+{
+  "run_date": "2026-12-23",
+  "host": "ecm-4c94",
+  "os": "AlmaLinux 8.10 (Cerulean Leopard)",
+  "kernel": "4.18.0-553.107.1.el8_10.x86_64",
+  "nproc": 4,
+  "mem_gb": 7,
+  "iperf3": "iperf 3.5 (cJSON 1.5.2)",
+  "tc": "iproute2-6.2.0 (libbpf 0.5.0)",
+  "tcp_available_congestion_control": "reno cubic bbr",
+  "tcp_ecn": 2,
+  "ssh": "port 922, user bytebit, sudo root",
+  "provisioning": [
+    "rpmdb was corrupt (BDB0113/BDB0087); backed up /var/lib/rpm and ran rpm --rebuilddb",
+    "dnf install iproute-tc kernel-modules-extra-4.18.0-553.107.1.el8_10 iperf3 (gives tc + sch_netem + tcp_bbr + iperf3)",
+    "sysctl net.core.{w,r}mem_max=8388608, {w,r}mem_default=1048576 on the host before creating netns (fresh netns inherit them); required because iperf3 -w 1M fails with 'socket buffer size not set correctly' above the default 212992 cap",
+    "same values restored to 212992 after the experiment"
+  ],
+  "procedure": [
+    "bash setup.sh (7 hops, netns leo_n0..leo_n7, netem rate/delay/limit per hop; outage hop 6 = egress GS link, 57444 kbit/s, 1.964 ms, limit 83)",
+    "iperf3 -s -D in leo_n7",
+    "for cc in cubic bbr reno; for gap in 0, 0.25: outage.sh 0.5 <gap> in background, iperf3 -c 10.0.6.2 -C $cc -t 2 -w 1M --json in leo_n0; 3 reps each",
+    "cwnd_trajectory.sh samples `ss -tin` in leo_n0 every ~50 ms (data socket selected by max cwnd when the iperf3 control socket is also listed)"
+  ],
+  "notes": [
+    "iperf3 sum_sent = bytes written to the socket / 2 s (comparable to K3 goodput = delivered bytes x 8 / 2 s)",
+    "iperf3 sum_received = bytes counted at the server during the 2 s test (excludes data still in flight at t = 2 s)",
+    "ping RTT before runs: min 36.5 ms (2 x 18.1 ms propagation + serialisation)"
+  ]
+}

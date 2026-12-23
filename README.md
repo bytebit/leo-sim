@@ -6,7 +6,7 @@
 
 Real-TLE topology and contact intervals (P1) → flow-level routing (P2, *K2*) → packet-level slices with CBR / TCP-SACK / QUIC / MPQUIC / DTN abstractions (P3, *K3*), plus a local web console.
 
-> Research prototype — α–η increments, December 2026. P1 12 tests · P2 8 tests · P3 32 tests (all green).
+> Research prototype — α–ι increments, December 2026. P1 12 tests · P2 8 tests · P3 36 tests (all green).
 
 ---
 
@@ -47,10 +47,12 @@ P2/        K2 flow-level engine: 6 routing baselines, fluid queues, failures,
 P3/        K3 packet-level slice engine + transport abstractions + experiments
            α (CBR) · β (TCP/QUIC/MPQUIC) · γ (outages/DTN/fairness) · δ (phase/params)
            · ε/ζ (P1 contact-gap driven outages, prefix & full TLE)
-           · η (full-catalogue gap ensemble, bootstrap 95% CI)   (leo_p3, 32 tests)
+           · η (full-catalogue gap ensemble, bootstrap 95% CI) · θ (ISTN metrics, L4 replay generator)
+           · ι (L4 replay executed on a root host vs K3; CUBIC/BBR cc abstractions)
+                                                                    (leo_p3, 36 tests)
 learn/     beginner guide (Chinese): 9 chapters, 9 labs, ~140-term glossary
 P1/configs, P2/configs          scenario YAMLs (s0 smoke, s1 1.6k, s4 50k, s5 100k, s6 TLE …)
-P3/scripts                      resumable experiment drivers (alpha … eta)
+P3/scripts                      resumable experiment drivers (alpha … iota)
 P3/leo_p3/webapp.py, webui.html local web console
 P3/docs/, P2/docs/              stage reports and how-to guides (Chinese)
 用户手册.md                       full system user manual (Chinese)
@@ -71,7 +73,7 @@ python3 -m pip install -r P1/requirements.txt        # same set for P2
 
 (cd P1 && python3 -m pytest -q)                      # 12 passed
 (cd P2 && python3 -m pytest -q)                      # 8 passed
-(cd P3 && python3 -m pytest -q)                      # 32 passed
+(cd P3 && python3 -m pytest -q)                      # 36 passed
 ```
 
 ### Run the three layers
@@ -88,6 +90,7 @@ cd P3
 python3 scripts/run_p3_beta.py build && python3 scripts/run_p3_beta.py all       # 18 runs,  ~45 s
 python3 scripts/run_p3_gamma.py all                                             # 16 runs,  ~15 s
 python3 scripts/run_p3_epsilon.py build && python3 scripts/run_p3_epsilon.py all  # TLE contact gaps, ~10 s
+python3 scripts/run_p3_iota.py all --budget-s 30   # CUBIC/BBR abstractions + L4-vs-K3 comparison (needs host_run data)
 python3 -m leo_p3.webapp --port 8765   # console at http://127.0.0.1:8765/
 ```
 
@@ -110,6 +113,8 @@ python3 -m leo_p3.webapp --port 8765   # console at http://127.0.0.1:8765/
 | **ε** | P1 contact-gap driven outages, 5,952-sat prefix TLE slice | 10 | ~10 s (+ build) |
 | **ζ** | Complete 10,532-sat catalogue contact gap + resume variants | 10 | ~10 s (+ 23 s build) |
 | **η** | Full-catalogue contact-gap ensemble: 18 gap-stratified events × TCP/QUIC/DTN + bootstrap 95% CI | 54 | ~3 min (chunked) |
+| **θ** | ISTN-style transport metrics (in every transport summary) + L4 replay generator (`tc/netem` + `ip netns` scripts) | — | — |
+| **ι** | L4 replay executed on a root host (iperf3 cubic/BBR/Reno × gap/no-gap × 3) vs K3; CUBIC/BBR abstractions | 18 L4 + 12 K3 | L4 ~1 min on host; K3 ~40 s |
 
 A few numbers that illustrate the mechanism-level results:
 
@@ -117,6 +122,7 @@ A few numbers that illustrate the mechanism-level results:
 - **Transport under a shared bottleneck (β).** In 1.5–3 s transfers, paced TCP/QUIC goodput is 30–61 % of the bottleneck: slow-start overshoot → halve → additive increase cannot climb back within the flow; pacing × buffer depth flips the ranking between slices; MPQUIC aggregation reaches 0.068 Gbps on `s1_maxdemand` (vs 0.035 single-path).
 - **Contact gaps dominate (γ–ζ).** With a 25–35 s contact gap (P1 TLE contact table), TCP/QUIC send only what fits before the gap and recover slowly (RTO clears the scoreboard; QUIC's PTO does not shrink cwnd, but delayed-ACK RTT samples inflate srtt); DTN with enough custody storage delivers 100 % with zero loss at the price of a uniform latency shift; CBR loses 74 %. The full catalogue reverses the prefix-only view once more (see the PB paper).
 - **Gap ensemble with confidence intervals (η).** Across 18 OD-distinct contact-gap events (6 each at 15/25/35 s): DTN delivers 100 % (goodput = 50 Mbps bottleneck, zero loss); QUIC delivers 100 % at 42 % retransmissions / 27 timeouts on average; TCP leaves 16.7 % of events with delivery < 1 (post-gap recovery unfinished) with 34 % retransmissions. TCP/QUIC goodput CIs overlap completely (0.0029–0.0051 Gbps) — the difference is in delivery tail, retransmissions and timeouts.
+- **L4 replay vs K3, with CUBIC/BBR abstractions (θ–ι).** The generated 7-hop replay (57.4 Mbps bottleneck, 36 ms RTT, 0.25 s outage at 0.5 s) was executed on a root host (AlmaLinux 8, kernel 4.18, iperf3 3.5, `ss` cwnd traces). Linux TCP sent 56.8 Mbps (cubic), 56.8 (reno), 56.9 (bbr) with 0 retransmits and no gap; with the gap 33.8 / 36.7 / 39.7 Mbps. K3 with the new `cc` option gives 36.0 / 36.9 / 52.3 Mbps (no gap) and 24.6 / 12.2 / 43.2 Mbps (gap): BBR matches Linux within 1.09× / 0.92×, while Reno/CUBIC are ~65 % of Linux because K3's slow start exits only on loss (no HyStart); K3-CUBIC is 2× K3-Reno after the gap. `TransportFlowSpec.cc = reno | cubic | bbr` (CUBIC: RFC 8312 β=0.7 / W_cubic / fast convergence; BBR: STARTUP→DRAIN→PROBE_BW→PROBE_RTT, bandwidth + RTprop estimates, pacing = gain × btl_bw, paced retransmissions).
 - **RTO/PTO details matter.** TCP-SACK recovery follows RFC 6675-style scoreboard reset + in-order slow start; QUIC's PTO cap (`pto_max_interval_s`) trades probe frequency against overhead — both are covered by tests.
 
 ---
@@ -133,13 +139,13 @@ A few numbers that illustrate the mechanism-level results:
 
 LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented in the stage reports):
 
-- No real kernel protocol stack yet — transport layers are slice-level abstractions (not wire-compatible). An L4 replay slice (`tc/netem` + Linux TCP CUBIC/BBR + quiche) is the next planned step.
+- No real kernel protocol stack inside the simulator — transport layers are slice-level abstractions (not wire-compatible). An external L4 replay (`tc/netem` + `ip netns` + iperf3; Linux TCP CUBIC/BBR/Reno) was executed on a root host against the same slice (see ι); a QUIC (`quiche`) replay is not yet executed.
 - Background traffic is fluid; only the foreground flow(s) on the slice are packet-level. To keep BDPs tractable on one machine, transport experiments scale capacities and background by `cap_scale` (e.g. 1e-3 → 57 Mbps bottleneck, BDP 217 packets); comparisons are relative within a slice.
 - Link capacity is a configured rate; there is no RF/SNR/Doppler/weather link budget, no energy/thermal model, no 5G-NTN RAN.
 - Most published tables (α–ζ) are single deterministic runs; the η gap ensemble (bootstrap 95 % CI) and the routing demand-ensemble (t intervals) add the first uncertainty quantification. Measurement calibration (Starlink / WetLinks) is still on the roadmap.
 - K3 does not model routing reconvergence inside a slice; topology dynamics enter via K2 epochs and `LinkSpec.outages`.
 
-**Roadmap.** Run the generated L4 replay (`P3/scripts/l4_replay_gen.py` → `tc/netem` + `ip netns` + iperf3 / quiche) on a privileged host and calibrate it against the abstractions → CUBIC/BBR abstractions in K3 → contact-plan / CGR-TEG routing and 15 s handover-cycle models → link-budget / Doppler → measurement calibration → `CITATION.cff`.
+**Roadmap.** Extend the L4 replay to QUIC (`quiche`) and add HyStart (delay-based slow-start exit) to K3, which is the main remaining gap vs Linux → contact-plan / CGR-TEG routing and 15 s handover-cycle models → link-budget / Doppler → measurement calibration → `CITATION.cff`.
 
 ---
 
@@ -149,7 +155,7 @@ LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented i
 |---|---|
 | [`learn/`](learn/README.md) | Beginner learning section (Chinese): 9 chapters, 9 labs, glossary — start here if you are new to LEO |
 | [`用户手册.md`](用户手册.md) | Full user manual (Chinese): environment, P1/P2/P3 usage, parameters, result fields, FAQ, extension guide |
-| [`P3/docs/`](P3/docs/) | Eight stage reports: [`P3_阶段报告.md`](P3/docs/P3_阶段报告.md) (α), [`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md), [`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md), [`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md), [`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md), [`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md), [`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md), [`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md) |
+| [`P3/docs/`](P3/docs/) | Ten stage reports: [`P3_阶段报告.md`](P3/docs/P3_阶段报告.md) (α), [`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md), [`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md), [`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md), [`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md), [`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md), [`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md), [`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md), [`P3_iota_阶段报告.md`](P3/docs/P3_iota_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md), [`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md), [`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
 | [`LEO仿真系统设计目标与用户需求_调研.md`](LEO仿真系统设计目标与用户需求_调研.md) | Literature & standards survey: user personas, 12 design goals G1–G12, capability matrix vs Hypatia / StarryNet / xeoverse / RHONE / LEOCraft / StarPerf, gap analysis (20 sources) |
 | `P1/README.md`, `P2/README.md`, `P3/README.md` | Layer-level READMEs with commands and result summaries |

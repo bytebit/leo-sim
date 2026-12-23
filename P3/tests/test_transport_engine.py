@@ -262,3 +262,112 @@ def test_istn_metrics_present_and_consistent():
     df = TransportSliceSimulator(links, [dflow], 0.2).run()["flows"][0]
     assert df["rtt_samples"] == 0 and df["buffer_delay_pct"] == 0.0
     assert df["transfer_efficiency"] == 1.0
+
+
+def test_cc_validation_and_summary_field():
+    links = _links(caps=(1.0, 1.0), props=(1.0, 1.0), buffer_bytes=60_000)
+    with pytest.raises(ValueError):
+        TransportSliceSimulator(links, [TransportFlowSpec(0, [[0, 1]], protocol="tcp", cc="vegas")], 1.0)
+    with pytest.raises(ValueError):
+        TransportSliceSimulator(links, [TransportFlowSpec(0, [[0, 1]], protocol="dtn", cc="bbr")], 1.0)
+    for cc in ("reno", "cubic", "bbr"):
+        flow = TransportFlowSpec(0, [[0, 1]], protocol="tcp", start_s=0.0, end_s=0.05, cc=cc, pacing=True)
+        f = TransportSliceSimulator(_links(), [flow], 0.4).run()["flows"][0]
+        assert f["cc"] == cc
+        assert f["delivery_ratio"] == 1.0 and f["retransmissions"] == 0
+
+
+def test_cubic_congestion_event_and_growth_helpers():
+    from types import SimpleNamespace
+    from leo_p3.transport_engine import CUBIC_BETA, _cubic_congestion_event, _cubic_growth
+
+    mss = 1200
+    p = SimpleNamespace(cwnd=100 * mss, ssthresh=float("inf"), cubic_wmax=0.0, cubic_k=0.0,
+                        cubic_epoch=0.0, srtt=0.04)
+    _cubic_congestion_event(p, now=1.0, mss=mss)
+    assert p.ssthresh == pytest.approx(CUBIC_BETA * 100 * mss)       # beta = 0.7 decrease
+    assert p.cwnd == p.ssthresh
+    assert p.cubic_wmax == 100 * mss                                # W_max = cwnd before the event
+    assert p.cubic_k == pytest.approx((100 * 0.3 / 0.4) ** (1.0 / 3.0))   # K = cbrt(W_max (1-beta) / C)
+    assert p.cubic_epoch == 1.0
+
+    cwnd0 = p.cwnd
+    _cubic_growth(p, acked=2 * mss, now=1.04, mss=mss)
+    assert p.cwnd > cwnd0
+    t = 0.04 + p.srtt
+    w_target = p.cubic_wmax + 0.4 * ((t - p.cubic_k) ** 3) * mss
+    assert p.cwnd <= cwnd0 + max(0.0, w_target - cwnd0) + 1e-6      # never above the cubic target
+    # Reno-friendly region: far from W_max the target is below cwnd -> +1 MSS per RTT
+    p2 = SimpleNamespace(cwnd=50 * mss, ssthresh=40 * mss, cubic_wmax=100 * mss, cubic_k=10.0,
+                         cubic_epoch=0.0, srtt=0.04)
+    _cubic_growth(p2, acked=2 * mss, now=0.04, mss=mss)
+    assert p2.cwnd == pytest.approx(50 * mss + mss * 2 * mss / (50 * mss))
+    # fast convergence: a congestion event below W_max shrinks W_max to cwnd*(1+beta)/2
+    cw = p.cwnd
+    _cubic_congestion_event(p, now=1.2, mss=mss)
+    assert p.cubic_wmax == pytest.approx(cw * (1 + CUBIC_BETA) / 2)
+
+
+def test_bbr_state_machine_helpers():
+    from collections import deque
+    from types import SimpleNamespace
+    import leo_p3.transport_engine as te
+
+    def fresh():
+        return SimpleNamespace(
+            bbr_mode="STARTUP", bbr_btl_bw=0.0, bbr_bw_round_max=0.0, bbr_bw_window=deque(maxlen=10),
+            bbr_round_time=0.0, bbr_full_bw=0.0, bbr_full_bw_cnt=0, bbr_cycle_idx=0, bbr_cycle_time=0.0,
+            bbr_probe_rtt_end=-1.0, bbr_pacing_gain=te.BBR_HIGH_GAIN, bbr_cwnd_gain=te.BBR_HIGH_GAIN,
+            bbr_rtprop=None, bbr_rtt_window=deque(), bbr_rtprop_time=0.0, bbr_recovery_until=0.0,
+            srtt=0.04, in_flight_bytes=0.0, cwnd=10 * 1200.0)
+
+    p = fresh()
+    # RTprop = min RTT over the trailing 10 s window
+    te._bbr_rtt_sample(p, 0.050, now=0.0)
+    te._bbr_rtt_sample(p, 0.040, now=1.0)
+    te._bbr_rtt_sample(p, 0.045, now=2.0)
+    assert p.bbr_rtprop == pytest.approx(0.040)
+    # bandwidth samples: delivered bytes since the packet was sent / its RTT
+    fs = SimpleNamespace(delivered_bytes=120_000)
+    rec = SimpleNamespace(retrans=False, t_sent=0.9, deliv=0)
+    te._bbr_bandwidth_sample(p, fs, rec, 1.0)
+    assert p.bbr_btl_bw == pytest.approx(120_000 / 0.1)
+    # STARTUP -> DRAIN after 3 rounds without >= 25 % bandwidth growth
+    for k in range(4):
+        p.bbr_bw_round_max = 1.0e6 if k == 0 else 5.0e5
+        te._bbr_round_tick(p)
+    assert p.bbr_mode == "DRAIN"
+    assert p.bbr_pacing_gain == pytest.approx(1.0 / te.BBR_HIGH_GAIN)
+    assert p.bbr_btl_bw == pytest.approx(1.0e6)          # windowed max, not the latest round
+    # DRAIN -> PROBE_BW once in-flight <= BDP, then the 8-phase gain cycle advances every RTprop
+    p.bbr_round_time = 100.0
+    p.bbr_cycle_time = 0.0
+    te._bbr_advance(p, 0.1)                              # in_flight (0) <= bdp -> PROBE_BW
+    assert p.bbr_mode == "PROBE_BW"
+    assert p.bbr_pacing_gain == pytest.approx(te.BBR_PROBE_BW_GAINS[0])
+    te._bbr_advance(p, 0.15)                             # 0.05 s >= rtprop(0.04 s) -> next phase
+    assert p.bbr_cycle_idx == 1 and p.bbr_pacing_gain == pytest.approx(te.BBR_PROBE_BW_GAINS[1])
+    # PROBE_RTT after 10 s without a new RTprop minimum, then back to PROBE_BW after 0.2 s
+    p.bbr_rtprop_time = 0.0
+    p.bbr_round_time = 200.0
+    p.bbr_probe_rtt_end = -1.0
+    te._bbr_advance(p, 10.5)
+    assert p.bbr_mode == "PROBE_RTT" and p.bbr_cwnd_gain == pytest.approx(1.0)
+    te._bbr_advance(p, 10.8)
+    assert p.bbr_mode == "PROBE_BW"
+
+
+def test_bbr_beats_reno_after_outage_without_cwnd_collapse():
+    # 1 Gbps, 10 ms one way, 50-packet buffer, 0.2 s outage: Reno has to RTO (cwnd -> 1 MSS);
+    # BBR keeps its rate-based window and recovers with fewer retransmissions.
+    links = [LinkSpec(0, 1.0, 10.0, 60_000, outages=[(0.1, 0.3)])]
+    res = {}
+    for cc in ("reno", "bbr"):
+        flow = TransportFlowSpec(0, [[0]], protocol="tcp", start_s=0.0, end_s=0.4, cc=cc, pacing=True)
+        res[cc] = TransportSliceSimulator(links, [flow], 1.5).run()["flows"][0]
+    reno, bbr = res["reno"], res["bbr"]
+    assert reno["delivery_ratio"] == 1.0 and bbr["delivery_ratio"] == 1.0
+    assert bbr["goodput_gbps"] > reno["goodput_gbps"]
+    assert bbr["retransmissions"] < reno["retransmissions"]
+    assert bbr["latency_ms_p95"] < reno["latency_ms_p95"]
+    assert bbr["paths"][0]["final_cwnd_packets"] > reno["paths"][0]["final_cwnd_packets"]

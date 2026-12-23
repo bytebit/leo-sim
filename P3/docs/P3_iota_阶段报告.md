@@ -1,0 +1,133 @@
+# P3-iota 阶段报告——L4 真实协议栈回放结果 vs K3 抽象；K3 内的 CUBIC / BBR 抽象
+
+日期：2026-12-23　代码版本：`leo_p3 0.3.1` + `TransportFlowSpec.cc`（reno | cubic | bbr），P3 测试 **36 项**　状态：L4 回放在 root 主机实测完成（18 次 iperf3 + 6 条 `ss` 轨迹）；K3 的 CUBIC/BBR 已入引擎并与 L4 对照
+
+## 1. 目标
+
+theta 阶段生成了 `tc netem` + `ip netns` 的 L4 回放脚本，但沙箱没有 netns 权限，脚本只做过 `bash -n`。本阶段：
+
+1. 在一台有 root 的 Linux 主机上**真的执行** `results_l4_replay/s1_maxdemand_gap0.25/` 的回放，拿到 Linux TCP（CUBIC / BBR / Reno）的实测结果；
+2. 把实测结果与 K3 抽象（同一 slice、同一 gap 窗口）逐项对照，写清“抽象在哪里准、哪里偏”；
+3. 在 K3 内补上 **CUBIC**（RFC 8312）与 **BBR**（v1 风格 rate/latency 模型）的拥塞控制抽象，使 K3 的 TCP/QUIC 也能与真实栈的 CUBIC/BBR 对话。
+
+## 2. 在 target 主机上的 L4 回放
+
+### 2.1 主机与准备
+
+| 项 | 值 |
+|---|---|
+| 系统 / 内核 | AlmaLinux 8.10，`4.18.0-553.107.1.el8_10.x86_64`，4 核 / 7 GB |
+| 工具 | iperf 3.5，iproute2 6.2.0（`tc`/`ss`），`tcp_available_congestion_control = reno cubic bbr`，`tcp_ecn = 2` |
+| 做的准备 | ① rpmdb 损坏（BDB_RUNRECOVERY）→ 备份 `/var/lib/rpm` 后 `rpm --rebuilddb`；② `dnf install iproute-tc kernel-modules-extra-4.18.0-553.107.1.el8_10 iperf3`（提供 `tc`、`sch_netem`、`tcp_bbr`、`iperf3`），`modprobe tcp_bbr`；③ `net.core.{w,r}mem_max=8 MiB`、默认 1 MiB —— 默认上限 212 992 时 `iperf3 -w 1M` 报 “socket buffer size not set correctly”，新 netns 会继承 host 的 sysctl，实验后恢复为 212 992 |
+| 拓扑 | `setup.sh` 原样执行：7 跳、`leo_n0..leo_n7`、每跳 egress netem rate/delay/limit（hop0 58937 kbit / 4.301 ms / 83 包；ISL 176304–188790 kbit / 1.31–6.57 ms / 208 包；hop6 57444 kbit / 1.964 ms / 83 包），反向口只加传播时延 |
+| 连通性自检 | `ping` 2 包 0 丢，RTT min **36.5 ms**（= 2 × 18.1 ms 传播 + 序列化） |
+
+### 2.2 实验矩阵
+
+在 `host_run_2026-12-23/experiment_matrix.sh` 中固定下来：`iperf3 -s -D` 在 `leo_n7`；客户端 `iperf3 -c 10.0.6.2 -C {cubic,bbr,reno} -t 2 -w 1M --json`（在 `leo_n0`）；中断用 `outage.sh 0.5 0.25`（后台，把 hop6 的 netem 改为 `loss 100%` 持续 0.25 s 再恢复）；`cc × gap∈{0, 0.25} × 3 次重复 = 18 次运行`，每次 0.7 s 间隔。另用 `cwnd_trajectory.sh` 在 6 次运行中以 ~50 ms 间隔采 `ip netns exec leo_n0 ss -tin state established '( dport = :5201 )'`（同一时刻 iperf3 控制连接也在，解析时取 cwnd 最大的那条数据 socket）。
+
+### 2.3 实测结果（`l4_summary.csv`，3 次重复的均值）
+
+| CC | gap | sent Mbps（iperf3 写入 socket / 2 s） | recv Mbps（接收端 2 s 内计数） | 重传（次数 / 比例） | 第 1 秒 Mbps | 第 2 秒 Mbps |
+|---|---:|---:|---:|---:|---:|---:|
+| cubic | 0 | 56.76 | 49.91 | 0 / 0% | 56.2 | 57.3 |
+| cubic | 0.25 | 33.82 | 29.31 | 162 / 2.7% | 21.8 | 45.9 |
+| reno | 0 | 56.76 | 50.53 | 0 / 0% | 56.2 | 57.3 |
+| reno | 0.25 | 36.69 | 31.53 | 470 / 6.9% | 21.8 | 51.6 |
+| bbr | 0 | 56.85 | 49.73 | 0 / 0% | 56.4 | 57.3 |
+| bbr | 0.25 | 39.65 | 33.28 | 396 / 5.5% | 25.8 | 53.5 |
+
+瓶颈是 hop6 的 57.44 Mbps。三次重复里 `sent_bytes` 逐字节一致，只有 bbr/reno 的 `retransmits` 有几十的差异（如 bbr gap0.25 为 286/451/451）。
+
+**`ss` 轨迹里看到的机制**（`l4_cwnd_trajectory.csv`，6 条轨迹）：
+
+- **cubic, gap=0**：~0.49 s 时 `ssthresh=146`（`cwnd≈292` 的一半）—— Linux CUBIC 的 **HyStart** 在排队延迟开始上升时退出慢启动（非丢包退出）；之后 cwnd 从 146 按 CUBIC 曲线升到 583，RTT 从 40 ms 升到 116 ms，**全程 0 重传**，goodput 56.8 Mbps。
+- **reno, gap=0**：Reno 没有 HyStart，慢启动一路把 cwnd 顶到 **1459 包**、RTT 152 ms（把 7 跳的 buffer 都填满，但未溢出），**同样 0 重传**、goodput 56.8 Mbps；代价是队列时延 150 ms。
+- **bbr, gap=0**：STARTUP 用 pacing_gain 2.89，cwnd 到 548（≈2.89 × BDP），RTT 一度 115 ms；~1.06 s 进入 DRAIN（`pacing_rate` 19 Mbps → 55 Mbps），**0 重传**。
+- **gap=0.25（hop6 在 0.5–0.75 s 丢 100%）**：三者都经历“停发 → 恢复”。cubic 在 1.0 s 左右 RTO 后 `cwnd=4`，1.28 s 回到 118，2.0 s 到 267（CUBIC 曲线，每 0.12 s +30 包）；reno 1.3 s 从 225 以 +1 MSS/RTT 缓慢爬到 245；bbr RTO 后 `cwnd=1 → 8 → 64 → 352`（~0.3 s 恢复）并以 55 Mbps 交付，**恢复最快 → sent 39.65 Mbps 最高**。
+- 注意：`ss` 的 `rtt:` 是 SRTT（0.875 EWMA），队列刚建立时会滞后于真实 RTT。
+
+## 3. L4 实测 vs K3 抽象
+
+K3 一侧（`results_iota/iota_l4_vs_k3.csv`）：同一 slice（`s1_maxdemand`，cap_scale 1e-3）、同一中断位置（主路径最后一条 GS 边，0.5 s 起 0.25 s）、2 s 流、4 s 窗口、`pacing=True`、`packet_bytes=1200`。比较口径：L4 的 `sent_mbps`（iperf3 写入 socket 的字节 / 2 s）↔ K3 的 `goodput_gbps`（窗口内送达的唯一字节 × 8 / 2 s）；L4 重传比例 = 重传段数 / (段数 + 重传)。
+
+| CC | gap | L4 sent | L4 recv | K3 goodput | L4/K3 | L4 重传% | K3 重传% |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| reno | 0 | 56.76 | 50.53 | 36.9 | 1.54 | 0.0 | 3.3 |
+| reno | 0.25 | 36.69 | 31.53 | **12.2** | **3.01** | 6.9 | 13.3 |
+| cubic | 0 | 56.76 | 49.91 | 36.0 | 1.57 | 0.0 | 4.4 |
+| cubic | 0.25 | 33.82 | 29.31 | **24.6** | **1.37** | 2.7 | 8.3 |
+| bbr | 0 | 56.85 | 49.73 | 52.3 | 1.09 | 0.0 | 2.8 |
+| bbr | 0.25 | 39.65 | 33.28 | 43.2 | 0.92 | 5.5 | 7.9 |
+
+**怎么读这张表**
+
+1. **无中断时，K3 的 Reno/CUBIC 只有 Linux 的 ~65%（36→57 Mbps 差 1.5×）**。原因是 K3 的慢启动只会在**丢包**时退出：cwnd 翻倍到超过 BDP 后把 hop0/hop6 的 83 包缓冲顶爆（约 4–5 次 recovery、171–221 次 queue drop），减半后在 2 s 的流里爬不回 BDP（beta 阶段报告里“slow-start overshoot → halve → additive increase 爬不回来”的结论）。Linux 的 CUBIC 有 HyStart（延迟退出，0 丢包），Reno 则慢启动一路把 cwnd 涨到 1459、把整条 pipe 的 buffer 填满但未溢出——两者都能跑满瓶颈。**K3 缺“延迟型慢启动退出”。**
+2. **BBR 是 K3 抽象里最接近真实栈的一个**：0.0523 vs 0.0568 Gbps（1.09×）。它的 rate/latency 模型 + 基于带宽估计的 pacing 让它不依赖“丢包 → 减半 → 爬坡”，startup 的 2.89× 过冲在 K3 里只在 hop0 引起约 300 次队列丢包（2.8% 重传），与 Linux BBR 的 0 重传、0.0% 差一小步（见 §4.2 的差异）。
+3. **有 0.25 s 中断时**，L4 的排序是 **BBR (39.7) > Reno (36.7) > CUBIC (33.8)**；K3 的排序是 **BBR (43.2) > CUBIC (24.6) > Reno (12.2)**——BBR 都是最好，但 K3 把 **Reno 的间隙后恢复低估了 3 倍**（12.2 vs 36.7）。L4 的 Reno 在 RTO 后 cwnd 从 225（RTO 时 flight 的一半）开始、以 +1 MSS/RTT 慢慢长（1.3→2.2 s 只 225→245），但因为 cwnd 本身就大（~200），2 s 内仍有 36.7 Mbps；K3 的 Reno 在中断前 cwnd 只有 ~170（它刚经历了一次慢启动丢包减半），RTO 后 cwnd=1、从 1 慢启动到 ~60，所以只有 12.2 Mbps。也就是说差异主要来自**中断发生时刻 cwnd 的状态**，而这又来自第 1 条的“K3 慢启动必丢包”。
+4. **K3 的 CUBIC 在间隙场景比 K3 Reno 好 2 倍**（24.6 vs 12.2）：0.7 的乘性减（Reno 0.5）+ 时间三次增长；这正是 CUBIC 的设计意图，方向与 Linux 一致（只是 Linux 的基线更高）。
+5. **重传比例**两边都是个位数（L4 2.7–6.9% vs K3 7.9–13.3%，K3 偏高，部分因为 1200 B 包 vs Linux 的 1448 B MSS，且 K3 无 HyStart）。
+
+**已知差异（写论文时要声明）**：K3 分组 1200 B，Linux MSS 1448 B（同一 `limit` 包数下 Linux 缓冲字节多 20%）；K3 无 HyStart、无 TSO/GSO、ACK 不丢；K3 的 `pacing_gain_ca=1.25` 是固定值而 Linux CUBIC 用 pacing_rate 动态值；iperf3 的 `sent` 是应用写入 socket 的字节，K3 的 goodput 是 4 s 窗口内送达的唯一字节；L4 是 3 次重复的均值，K3 是确定性单次。
+
+## 4. K3 内的 CUBIC / BBR 抽象
+
+### 4.1 接口
+
+`TransportFlowSpec` 新增 `cc: str = "reno"`（`reno | cubic | bbr`；用于 `tcp` / `quic` / `mpquic`；`dtn` 必须为 reno）。每个 flow 的 summary 新增 `cc` 字段；`protocol` / 其它字段不变，默认 `cc="reno"` 时**所有既有结果逐位不变**（已验证：gamma 的 `tcp_nogap`/`tcp_gap0.25`/`quic_*` 与 `gamma_outage.csv` 一致）。
+
+### 4.2 CUBIC（RFC 8312）
+
+- 状态（`_PathCtl`）：`cubic_wmax`（上次拥塞时的 cwnd，字节）、`cubic_k`、`cubic_epoch`。
+- 拥塞事件（3 个 SACK 洞 / QUIC 丢包 / RTO）：`W_max ← cwnd`；若 `cwnd < W_max` 则做 fast convergence（`W_max ← cwnd·(1+β)/2`）；`K ← cbrt(W_max/mss · (1−β)/C)`（β=0.7，C=0.4）；`cwnd ← ssthresh ← max(β·cwnd, 2·mss)`；`epoch ← now`。
+- 增长：`cwnd < ssthresh` 时慢启动与 Reno 相同；否则 `W_target = W_max + C·(t − K)³ · mss`（t = 距 epoch 的时间 + srtt）：`W_target > cwnd` 时 `cwnd += (W_target − cwnd)·acked/cwnd`，否则走 Reno 友好区 `cwnd += mss·acked/cwnd`（+1 MSS/RTT）。
+- 不做 HyStart（见 §3 第 1 条的限制）。
+
+### 4.3 BBR（v1 风格的 rate/latency 模型）
+
+- 速率估计 `bbr_btl_bw`：每个新 ACK 取“最近发送的被确认分组”做样本 `delivered / (now − t_sent)`（`_Rec.deliv` 记录发送时的 `delivered_bytes`），按 round 取 max，窗口 10 轮取最大。
+- RTprop：10 s 滑窗内的最小 RTT（`bbr_rtt_window`）。
+- 状态机：`STARTUP`（pacing/cwnd gain 2.89）→ 3 轮带宽没有 ≥25% 增长，或 **STARTUP 中出现新丢包**（浅缓冲下 2.89× 过冲的信号）→ `DRAIN`（pacing gain 1/2.89，直到 in-flight ≤ BDP）→ `PROBE_BW`（gain 周期 1.25, 0.75, 1,1,1,1,1,1，每 RTprop 一步）→ 10 s 没有新 RTprop 最小值则 `PROBE_RTT`（cwnd = 4 MSS，200 ms）后回 PROBE_BW。
+- cwnd：`target = max(cwnd_gain · btl_bw · RTprop, 4 mss)`；`cwnd < target` 时 `cwnd ← min(cwnd + acked, target)`，否则 `cwnd ← target`；loss 后一个 SRTT 内做 packet conservation（不再增长）。
+- Pacing：`rate = pacing_gain · btl_bw`（无样本时退回 `pacing_gain·cwnd/srtt`）；**重传也走同一个令牌桶**（`retx_pending` 队列，`try_send_all` 先发待重传，`on_ack` 的丢失检测把丢失的 seq 挂进队列而不是立刻发），对应 Linux “所有段都 pacing”。
+- 丢包不缩 cwnd（BBR 是 rate-based），只计 `recoveries`/`loss`。
+
+### 4.4 与 Linux 的差异（写在报告/论文里的声明）
+
+1. round 用“一个 SRTT”近似，Linux 用 delivered 计数划轮；
+2. 没有 HyStart（CUBIC/Reno）与 `tcp_pacing` 的内部实现细节；
+3. K3 的 BBR 用 loss 作为“退出 STARTUP”的信号之一，Linux 4.18 的 v1 只用 3 轮带宽平台判据 —— 这条是让 K3-BBR 在 83 包浅缓冲上不进入丢包-重传螺旋的必要细化（否则 startup 的 2.89× 过冲会触发数千次重传、仿真也变慢 20×）；
+4. Linux 的 `cwnd_gain` 峰值 2.89 / 2.0 与 `PROBE_BW` 8 相位增益相同；`PROBE_RTT` 周期/时长与 Linux 一致（10 s / 200 ms）。
+
+### 4.5 测试（P3 从 32 → 36 项）
+
+- `test_cc_validation_and_summary_field`：非法 cc 报错、dtn+非 reno 报错、summary 的 `cc` 字段、cc 路径零丢包下不重传；
+- `test_cubic_congestion_event_and_growth_helpers`：β=0.7 减、W_max、K=cbrt(W_max(1−β)/C)、epoch、W_target 上限、Reno 友好区 +1 MSS/RTT、fast convergence；
+- `test_bbr_state_machine_helpers`：RTprop 滑窗最小、带宽样本、3 轮平台 → DRAIN（gain 1/2.89）、DRAIN → PROBE_BW（in-flight ≤ BDP）、8 相位循环、PROBE_RTT 进入/退出；
+- `test_bbr_beats_reno_after_outage_without_cwnd_collapse`：1 Gbps / 10 ms / 50 包缓冲 / 0.2 s 中断的 0.4 s 流上，BBR 的 goodput > Reno、重传 < Reno、p95 < Reno、最终 cwnd > Reno（实测：0.0178 vs 0.0151 Gbps、194 vs 320、236 vs 518 ms、339 vs 25 包）。
+
+## 5. 结果文件与复现
+
+```bash
+# L4 回放原始数据 → 汇总（可重复）
+cd P3
+python3 scripts/parse_l4_replay.py          # → host_run_2026-12-23/{l4_reps.csv,l4_summary.csv,l4_cwnd_trajectory.csv}
+# K3 侧 12 个变体（tcp/quic × reno/cubic/bbr × nogap/gap0.25）
+python3 scripts/run_p3_iota.py all --budget-s 30     # 可分段
+python3 scripts/run_p3_iota.py aggregate             # → results_iota/{iota_k3.csv,iota_l4_vs_k3.csv}
+# 重跑 L4（在 root 主机）
+#   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/experiment_matrix.sh
+#   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/cwnd_trajectory.sh
+```
+
+| 路径 | 内容 |
+|---|---|
+| `results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/` | `host_info.json`、`experiment_matrix.sh`、`cwnd_trajectory.sh`、`raw/`（18 个 iperf3 JSON + 6 条 ss 轨迹）、`l4_reps.csv`、`l4_summary.csv`、`l4_cwnd_trajectory.csv`、`l4_summary.json` |
+| `results_iota/` | `iota_k3.csv/json`（12 行）、`iota_l4_vs_k3.csv/json`（6 行）、`k3/<variant>.{summary,row}.json` |
+| 代码 | `leo_p3/transport_engine.py`（cc 抽象、`_cubic_*` / `_bbr_*` 辅助函数、paced retransmissions、SEND_READY 去重）、`scripts/parse_l4_replay.py`、`scripts/run_p3_iota.py`、`tests/test_transport_engine.py`（+4） |
+
+## 6. 下一步
+
+- K3 补 **HyStart（延迟型慢启动退出）**：这是 §3 第 1 条差异的直接来源，加上后 Reno/CUBIC 的无中断 goodput 应接近 57 Mbps；
+- 用 iperf3 的 `--get-server-output` / `tc -s` 再采队列丢包数，与 K3 的 `queue_drops` 对比；
+- 有时间再做 QUIC（quiche）回放与 K3 QUIC 的对照（当前 L4 只覆盖了 Linux TCP）。
