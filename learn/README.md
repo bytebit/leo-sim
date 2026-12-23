@@ -67,10 +67,10 @@
 | 1 | [轨道与开普勒](01-轨道与开普勒.md) | 卫星为什么不掉下来？如何用一个“轨道要素”描述它？Walker 星座长什么样？ | 开普勒定律、六要素、LEO/MEO/GEO、J2 摄动、Walker Δ/Star、壳层 | `P1/leo_sim/orbit.py`、`P1/configs/s1_starlink1.yaml` |
 | 2 | [TLE 星历与 SGP4](02-TLE与SGP4.md) | 两行文本怎么描述一颗卫星？SGP4 是什么？TLE 目录为什么有“前缀/完整”之分？ | TLE 两行、历元、平运动、SGP4/SDP4、BSTAR、SATCAT、删失与目录口径 | `P1/leo_sim/tle.py`、`P1/data/tle/` |
 | 3 | [坐标系、时间与可见性](03-坐标系与可见性.md) | 卫星和地面站怎么放到同一张图里？什么叫“看得见”？ | ECI/ECEF/TEME、GMST、仰角、斜距、仰角门限、Doppler | `P1/leo_sim/geometry.py`、`timeutil.py` |
-| 4 | [星间链路与接触区间](04-星间链路与接触区间.md) | 激光 ISL 是怎么连的？为什么链路会断？接触区间怎么算？ | kNN 候选、最大距离、遮挡余量、跟踪角速度、捕获/释放、右删失、切换 | `P1/leo_sim/edges.py`、`topology.py` |
-| 5 | [图与路由](05-图与路由.md) | 卫星网络怎么变成一张“图”？六种路由协议分别在做什么？ | 有向边、Dijkstra、路由 epoch、SP/SRv6/LoadAware/HierLS/GeoGrid/CGR-lite、回退 | `P2/leo_p2/graph.py`、`routing.py` |
+| 4 | [星间链路与接触区间](04-星间链路与接触区间.md) | **什么是接触区间？** 激光 ISL 是怎么连的？为什么链路会断？ | kNN 候选、最大距离、遮挡余量、跟踪角速度、捕获/释放、右删失、切换 | `P1/leo_sim/edges.py`、`topology.py` |
+| 5 | [图与路由](05-图与路由.md) | 卫星网络怎么变成一张“图”？**六种路由协议各自的内容**是什么？ | 有向边、Dijkstra、路由 epoch、SP/SRv6/LoadAware/HierLS/GeoGrid/CGR-lite、回退 | `P2/leo_p2/graph.py`、`routing.py` |
 | 6 | [OD 流量与流级仿真](06-OD流量与流级仿真.md) | 流量需求怎么生成？为什么用“流体队列”？共享地面站容量为什么重要？ | OD 矩阵、引力模型、IPF、流、流体队列、BDP、共享 GS 容量 | `P2/leo_p2/traffic.py`、`flow_engine.py` |
-| 7 | [切片、分组与传输协议](07-切片与分组传输.md) | **什么是 K3 切片？** 为什么还要做逐分组仿真？TCP/QUIC/MPQUIC/DTN（含 CUBIC/BBR/HyStart）在这里怎么被模拟？ | K3 切片、残差容量、cap_scale、FIFO/尾部丢弃、拥塞控制、DTN | `P3/leo_p3/*.py`、`P3/docs/` |
+| 7 | [切片、分组与传输协议](07-切片与分组传输.md) | **什么是 K3 切片？** 为什么还要做逐分组仿真？TCP/QUIC/MPQUIC/DTN（含 CUBIC/BBR/HyStart）在这里怎么被模拟？**什么是 L4 回放？** | K3 切片、残差容量、cap_scale、FIFO/尾部丢弃、拥塞控制、DTN | `P3/leo_p3/*.py`、`P3/docs/` |
 | 8 | [统计口径与可复现](08-统计口径与可复现.md) | 一个结果能不能信？什么时候会“看起来对但其实是错的”？ | 确定性/单次运行、集成与 CI、bootstrap、删失、目录完整性 | `P3/scripts/run_p3_eta.py`、PB 论文 |
 | 9 | [动手实验（11 个 Lab）](09-动手实验.md) | 把前面学到的东西跑一遍（含 Lab 10 真栈 vs 抽象、Lab 11 接入并测试自己的路由协议） | — | 全部三层 |
 | 10 | [如何测试一个新的星间路由协议](10-如何测试一个新的路由协议.md) | 一个新路由协议怎样写成插件、怎样写单测、怎样从 S1 到 S5 到 K3 切片地验证？（传输协议见第 7 章） | 路由插件、`RoutingSolution`、路由 epoch、fallback、控制面开销、需求扰动集成 | `P2/leo_p2/routing.py`、`P2/tests/`、`P2/docs/如何仿真一个新的星间路由协议.md` |
