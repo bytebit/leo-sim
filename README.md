@@ -124,6 +124,7 @@ A few numbers that illustrate the mechanism-level results:
 - **Gap ensemble with confidence intervals (η).** Across 18 OD-distinct contact-gap events (6 each at 15/25/35 s): DTN delivers 100 % (goodput = 50 Mbps bottleneck, zero loss); QUIC delivers 100 % at 42 % retransmissions / 27 timeouts on average; TCP leaves 16.7 % of events with delivery < 1 (post-gap recovery unfinished) with 34 % retransmissions. TCP/QUIC goodput CIs overlap completely (0.0029–0.0051 Gbps) — the difference is in delivery tail, retransmissions and timeouts.
 - **HyStart closes the gap (ι).** With `hystart=True` (delay-increase slow-start exit, off by default) K3-CUBIC gives 53.8 Mbps (no gap) and 38.0 Mbps (0.25 s gap) vs Linux 56.8 / 33.8 (L4/K3 = 1.05× / 0.89×) and `queue_drops` fall from 221 to 67; K3-Reno gives 43.9 / 23.8 Mbps (1.29× / 1.54×). `tc -s qdisc`: Linux drops are 0 without a gap and only at the outage hop (57/61/46 packets) with the gap, i.e. K3's no-gap losses were slow-start overshoot, not the outage.
 - **L4 replay vs K3, with CUBIC/BBR abstractions (θ–ι).** The generated 7-hop replay (57.4 Mbps bottleneck, 36 ms RTT, 0.25 s outage at 0.5 s) was executed on a root host (AlmaLinux 8, kernel 4.18, iperf3 3.5, `ss` cwnd traces). Linux TCP sent 56.8 Mbps (cubic), 56.8 (reno), 56.9 (bbr) with 0 retransmits and no gap; with the gap 33.8 / 36.7 / 39.7 Mbps. K3 with the new `cc` option gives 36.0 / 36.9 / 52.3 Mbps (no gap) and 24.6 / 12.2 / 43.2 Mbps (gap): BBR matches Linux within 1.09× / 0.92×, while Reno/CUBIC are ~65 % of Linux because K3's slow start exits only on loss (no HyStart); K3-CUBIC is 2× K3-Reno after the gap. `TransportFlowSpec.cc = reno | cubic | bbr` (CUBIC: RFC 8312 β=0.7 / W_cubic / fast convergence; BBR: STARTUP→DRAIN→PROBE_BW→PROBE_RTT, bandwidth + RTprop estimates, pacing = gain × btl_bw, paced retransmissions), plus optional `hystart=True`. QUIC on the same path was replayed with aioquic 1.10 (reno/cubic only): 49.1 (cubic) / 42.2 (reno) Mbps in the first 2 s without a gap and 13.8 / 17.1 Mbps with the 0.25 s gap, vs K3-QUIC 53.9 / 37.0 and 21.4 / 20.6 Mbps (L4/K3 = 0.91 / 1.14 / 0.65 / 0.83); aioquic recovers slowly after the full-loss window. A second QUIC stack — quiche (Rust; cubic/bbr/reno, HyStart++ on by default, shaping mirrored to the server→client direction) — completes a 24 MiB download at 47.0 (bbr) / 46.1 (reno) / 27.2 (cubic with HyStart++, 46.6 with `--disable-hystart`) Mbps without a gap and 43.1 / 42.2 / 22.6 Mbps with the gap; K3-QUIC matches quiche-BBR within 0.89–0.97×. In a direction-matched quiche POST upload (client sends along the slice path; a small patch to quiche's apps defers the 200 until the request body completes) the same 24 MiB takes 4.3–4.8 s without a gap (bbr 47.2, reno 45.1, cubic 41.9 Mbps) and 5.2–6.6 s with the gap (38.9 / 33.1 / 30.6 Mbps); K3-QUIC-BBR vs quiche-BBR = 0.88–0.89×.
+- **Classical IGP references (P2).** `ospf_like` (OSPF cost = reference / link bandwidth, 100 Gbps reference) assigns cost 1 to every active link (6,494/6,494 on S1, 400,158/400,158 on S5 100k, 39,486/39,486 on S6 TLE) → it degenerates to least-hop: the same hop count as `hop_count` (10.23 / 42.0 / 15.7) but, without a delay tie-break, higher latency and `max_util`; `rip_like` (pure hop count + the 15-hop RIP limit) exceeds 15 hops for 10.5 % / 84.9 % / 49.7 % of the demand — RIP is unusable at LEO scale. Results: `P2/results_beta/igp_like/`.
 - **RTO/PTO details matter.** TCP-SACK recovery follows RFC 6675-style scoreboard reset + in-order slow start; QUIC's PTO cap (`pto_max_interval_s`) trades probe frequency against overhead — both are covered by tests.
 
 ---
@@ -136,6 +137,26 @@ A few numbers that illustrate the mechanism-level results:
 
 ---
 
+## Scope and positioning: what LEO-Sim is — and is not
+
+LEO-Sim is a **single-machine, multi-fidelity simulator** for one family of questions: *how do TLE-driven LEO mega-constellations behave at the network and transport level?* It is deliberately not a general-purpose network simulator. What it can and cannot answer:
+
+| Question | Answer | Where |
+|---|---|---|
+| Real-TLE topology, contact intervals, censoring, catalogue and selector effects | **Yes** — core strength; methodological findings in the PB paper | P1, `papers/PB` |
+| Per-epoch routing **policies** at scale (10k → 50k → 100k): hops, latency, utilisation, delivery, fallback, compute time | **Yes** — six baselines + `hop_count` example + `ospf_like`/`rip_like` references; SP is the oracle bound | P2 (`learn/` ch. 5, 10) |
+| Slice-level transport (CBR / TCP-SACK / QUIC / MPQUIC / DTN), outages, phases, DTN boundaries, CUBIC/BBR/HyStart, ISTN metrics | **Yes** — K3, calibrated against real stacks (ι) | P3 (α–ι) |
+| Reproducible, lightweight, open artefact (stdlib-only K3, 100k-satellite epoch ≈ 20 s on 2 cores, deterministic) | **Yes** | all |
+| **Control-plane dynamics** of OSPF/RIP-like protocols: hello/LSA flooding, SPF timers, convergence time, transient loops, FIB churn, distributed consistency | **No** — not simulated; only rough estimates can go into `state_summary` | — |
+| Per-packet routing / reconvergence inside a path; sub-epoch topology changes (e.g. 15 s reconfiguration) | Not yet — topology enters per 60 s epoch or as explicit `LinkSpec.outages` | roadmap |
+| Link budget (RF/SNR/Doppler/weather), energy/thermal, 5G-NTN RAN | **No** | — |
+
+**Why classical IGPs are not a baseline.** RIP and OSPF are *control-plane* protocols; measured as pure *metrics* they degenerate on LEO ISLs: OSPF's default interface cost (reference bandwidth / link bandwidth, 100 Gbps reference) is 1 on **every** active link of this repository (100–200 Gbps ISLs, 80 Gbps GS feeders) → least-hop routing; RIP's 15-hop limit is exceeded by 10.5 % (S1), 84.9 % (S5 100k) and 49.7 % (S6 TLE) of the demand. The `ospf_like` / `rip_like` plugins exist only to show that (results in `P2/results_beta/igp_like/`); the formal baselines are SP / SRv6 / LoadAware / HierLS / GeoGrid / CGR-lite. Claims about control-plane behaviour (convergence, signalling overhead, loop freedom) need a message-level simulator such as ns-3 — LEO-Sim complements it for large-scale route computation and transport, and is not a substitute.
+
+**How to read its numbers.** Inputs are traceable (frozen TLE/SATCAT snapshots + manifests), engines are deterministic, every table is backed by raw JSON/CSV; uncertainty is quantified only where ensembles exist (η gap ensemble, S1 demand ensemble); L4 comparisons give orders of magnitude (1–3 runs per condition), not significance. See `learn/` chapter 8 for the methodology.
+
+---
+
 ## Modelling notes and limitations
 
 LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented in the stage reports):
@@ -145,8 +166,9 @@ LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented i
 - Link capacity is a configured rate; there is no RF/SNR/Doppler/weather link budget, no energy/thermal model, no 5G-NTN RAN.
 - Most published tables (α–ζ) are single deterministic runs; the η gap ensemble (bootstrap 95 % CI) and the routing demand-ensemble (t intervals) add the first uncertainty quantification. Measurement calibration (Starlink / WetLinks) is still on the roadmap.
 - K3 does not model routing reconvergence inside a slice; topology dynamics enter via K2 epochs and `LinkSpec.outages`.
+- **No control plane.** Routing is evaluated as per-epoch route computation (policies over a per-epoch graph): OSPF/RIP-style message exchange, SPF timers, convergence transients, FIB churn and distributed state are not simulated; `state_summary` is the only place for control-plane estimates. Metric-only IGP references are provided (`ospf_like` / `rip_like`); see "Scope and positioning".
 
-**Roadmap.** Extend the L4 replay to QUIC (`quiche`) and add HyStart (delay-based slow-start exit) to K3, which is the main remaining gap vs Linux → contact-plan / CGR-TEG routing and 15 s handover-cycle models → link-budget / Doppler → measurement calibration → `CITATION.cff`.
+**Roadmap.** ECMP/multipath routing, sub-epoch (15 s) topology dynamics and control-plane cost models (FIB size, flooding volume, stale-route experiments) → contact-plan / CGR-TEG routing → link-budget / Doppler → measurement calibration → `CITATION.cff`.
 
 ---
 
