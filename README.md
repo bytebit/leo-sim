@@ -16,7 +16,7 @@ If you are a student new to LEO satellite networks, begin with the Chinese learn
 
 - **10 chapters** — Kepler orbits & Walker constellations · TLE & SGP4 · coordinates, time & visibility · laser ISLs & contact intervals · graphs & routing · OD traffic & the flow level (K2) · **what a K3 slice is** + transport protocols (CBR/TCP/QUIC/MPQUIC/DTN, CUBIC/BBR/HyStart, L4 replay) · statistics, censoring & reproducibility · hands-on labs · **how to plug in and test a new routing protocol**
 - **11 labs** — runnable commands on P1/P2/P3 (TLE anatomy, Walker vs. TLE topology, contact censoring, hardware sensitivity, six routing protocols, a new `hop_count` protocol, slice sweeps, a 0.5 s outage on TCP/QUIC/DTN, bootstrap CIs, reading the L4-vs-K3 iota comparison, writing and testing your own routing protocol)
-- **[Glossary](learn/术语表.md)** — ~160 Chinese–English terms with one-line definitions and chapter references
+- **[Glossary](learn/术语表.md)** — ~170 Chinese–English terms with one-line definitions and chapter references
 - Three reading routes: ~40 min overview · ~3 h entry (chapters 1–7 + labs 1/3/5) · ~1 week deep read
 
 Key English terms are given in parentheses at first use, and the lab commands are language-independent. If anything is unclear or wrong, please open an issue.
@@ -50,7 +50,7 @@ P3/        K3 packet-level slice engine + transport abstractions + experiments
            · η (full-catalogue gap ensemble, bootstrap 95% CI) · θ (ISTN metrics, L4 replay generator)
            · ι (L4 replay executed on a root host vs K3; CUBIC/BBR cc abstractions)
                                                                     (leo_p3, 38 tests)
-learn/     beginner guide (Chinese): 10 chapters, 11 labs, ~160-term glossary
+learn/     beginner guide (Chinese): 10 chapters, 11 labs, ~170-term glossary
 P1/configs, P2/configs          scenario YAMLs (s0 smoke, s1 1.6k, s4 50k, s5 100k, s6 TLE …)
 P3/scripts                      resumable experiment drivers (alpha … iota)
 P3/leo_p3/webapp.py, webui.html local web console
