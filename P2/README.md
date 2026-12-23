@@ -239,9 +239,9 @@ loss_e = overflow_e / (load_e · dt)          # 路径丢包 = 1 − Π(1 − lo
 
 - **故障掩码 bug 修复**：`flow_engine` 传给 `build_epoch_graph` 的是布尔掩码，旧代码按“下标”解释（只焊掉第 0、1 条边），此前“随机 20 边无影响”的结论不能引用；现 `build_epoch_graph` 同时接受掩码与下标列表。
 - **S3 10k**（`configs/s3_10k_flow.yaml`，10 壳层×10 面×100 星）：`results_beta/s3_10k/load{0.2,0.5,0.8}/`；SP 交付 1.000/0.978/0.677、时延 58.4/59.1/65.0 ms。
-- **S4/S5 CI**（`scripts/ci_ensemble_scale.py`，5 次需求扰动）：S4 交付 0.2114±0.0054、时延 79.24±0.72 ms；S5 交付 0.1914±0.0047、时延 97.59±0.28 ms（`results_beta/{s4_ci,s5_ci}/`）。
+- **S4/S5 CI**（`scripts/ci_ensemble_scale.py`，5 次需求扰动，**全部六协议**；`--load-fraction` 支持分负载）：S4 交付 SP 0.2114±0.0054 / LA 0.2181±0.0059 / HierLS 0.2670±0.0057 / GeoGrid 0.2113±0.0049；S5 0.1914±0.0047 / 0.1914±0.0045 / 0.2240±0.0051 / 0.1940±0.0048；S3 三负载 × 6 协议 × 5 次在 `results_beta/s3_ci/`（0.8 负载 SP 0.6698±0.0103、HierLS 0.5542±0.0074）。
 - **活跃 GS 子集**（`results_beta/gs_subset/`）：S1 10/20/46 GS → SP 时延 40.9/38.3/28.8 ms；S4 15/30/60 GS → 交付 0.270/0.210/0.155。
-- **故障**（`scripts/failure_experiments.py`，`results_beta/failures/`）：S1 热点 top-5 ISL 边 → 40/380 路径改道、+0.03 ms、零丢包；整星 2 颗 +0.02 ms。
+- **故障**（`scripts/failure_experiments.py`，`results_beta/failures/`）：S1 热点 top-5 ISL 边 → 40/380 路径改道、+0.03 ms、零丢包；整星 2 颗 +0.02 ms。S4（0.8 负载，SP，`failures/s4_load0.8/`）：热点 top-5 ISL 边（92–98 Gbps）→ 交付 0.21050→0.21049、+0.026 ms；整星/随机 20 边不变。
 - **拥塞感知多路径 `load_aware_ecmp`**（`scripts/run_mlp_experiment.py`，`results_beta/mlp/`）：S1 13.0 跳/40.6–41.8 ms（变差）；S4 交付 0.213 vs SP 0.210 / LA 0.218、时延 88.1 ms。
 - **控制面代价模型**（`scripts/control_plane_cost.py`，`results_beta/control_plane/cost_model.csv`）：SP FIB/节点 0.18–3.4；全球泛洪占容量 S4 0.44%、S5 2.67%（15 s 周期时 3.56%、21.3%）；HierLS 0.004–0.013%。
 

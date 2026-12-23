@@ -33,8 +33,10 @@ METRICS = ["delivery_ratio", "latency_ms_mean", "avg_hops", "max_util", "loss_pr
 T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262}
 
 
-def out_dir(scen: str) -> Path:
+def out_dir(scen: str, load: float | None = None) -> Path:
     d = ROOT / "results_beta" / f"{scen}_ci"
+    if load is not None:
+        d = d / f"load{load:g}"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -45,11 +47,14 @@ def load_rows(path: Path) -> list[dict]:
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def run_rep(scen: str, protos: list[str], rep: int, sigma: float) -> None:
-    d = out_dir(scen)
+def run_rep(scen: str, protos: list[str], rep: int, sigma: float, load: float | None = None) -> None:
+    d = out_dir(scen, load)
     jl = d / "ci_rows.jsonl"
     have = {(r["rep"], r["protocol"]) for r in load_rows(jl)}
     cfg = load_p2_config(ROOT / CFG[scen])
+    if load is not None:
+        cfg.flow["load_fraction"] = float(load)
+        cfg.raw.setdefault("traffic", {})["load_fraction"] = float(load)
     world = build_p2_world(cfg)
     fs0 = generate_flows(world, cfg.flow)
     total0 = float(fs0.od_table["demand_gbps"].sum())
@@ -68,16 +73,19 @@ def run_rep(scen: str, protos: list[str], rep: int, sigma: float) -> None:
                 print(f"[ci] skip {scen} rep={rep} {proto}", flush=True)
                 continue
             c = load_p2_config(ROOT / CFG[scen])
+            if load is not None:
+                c.flow["load_fraction"] = float(load)
+                c.raw.setdefault("traffic", {})["load_fraction"] = float(load)
             s = run_flow_simulation(c, proto, world=world, flow_set=fs, verbose=False)["summary"]
-            row = {"rep": rep, "protocol": proto, **{k: s.get(k) for k in METRICS}}
+            row = {"rep": rep, "protocol": proto, "load": load, **{k: s.get(k) for k in METRICS}}
             fh.write(json.dumps(row, default=float) + "\n")
             fh.flush()
             print(f"[ci] {scen} rep={rep} {proto}: deliv={s['delivery_ratio']:.4f} lat={s['latency_ms_mean']:.2f} "
                   f"max_util={s['max_util']:.3f} hops={s['avg_hops']:.2f}", flush=True)
 
 
-def summarize(scen: str) -> None:
-    d = out_dir(scen)
+def summarize(scen: str, load: float | None = None) -> None:
+    d = out_dir(scen, load)
     rows = load_rows(d / "ci_rows.jsonl")
     df = pd.DataFrame(rows)[["rep", "protocol"] + METRICS]
     df.to_csv(d / "ci_rows.csv", index=False)
@@ -85,7 +93,7 @@ def summarize(scen: str) -> None:
     for proto in sorted(df.protocol.unique()):
         sel = df[df.protocol == proto]
         n = len(sel)
-        row = {"protocol": proto, "n": n}
+        row = {"protocol": proto, "n": n, "load": load}
         for m in METRICS:
             x = sel[m].astype(float)
             row[f"{m}_mean"] = round(float(x.mean()), 4)
@@ -107,13 +115,14 @@ def main(argv=None):
     ap.add_argument("--protocols", default="sp")
     ap.add_argument("--rep", type=int, default=None)
     ap.add_argument("--sigma", type=float, default=0.2)
+    ap.add_argument("--load-fraction", dest="load_fraction", type=float, default=None)
     ap.add_argument("--summarize", action="store_true")
     a = ap.parse_args(argv)
     protos = [p.strip() for p in a.protocols.split(",") if p.strip()]
     if a.rep is not None:
-        run_rep(a.scenario, protos, a.rep, a.sigma)
+        run_rep(a.scenario, protos, a.rep, a.sigma, a.load_fraction)
     if a.summarize:
-        summarize(a.scenario)
+        summarize(a.scenario, a.load_fraction)
     return 0
 
 

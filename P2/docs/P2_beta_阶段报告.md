@@ -155,3 +155,12 @@ S1 在共享容量 + IPF 流量下仍无拥塞（负载 0.5 且每 GS 输入受�
 - **拥塞感知多路径 `load_aware_ecmp`**（`routing.py`：LoadAware 权重 + 允许 `dist[v] < dist[u]` 且 `dist[v]+w ≤ dist[u]+slack_ms` 的下一跳等概率分流；`flow_engine` 为它计算拥塞惩罚；`scripts/run_mlp_experiment.py`）：S1 slack 2/5/10 ms → 13.0 跳 / 40.6–41.8 ms（SP 12.2/38.3），交付 1.0；S4 slack 5 → 交付 0.213（SP 0.210、LA 0.218）、时延 88.1 ms、max_util 3.98。多路径打不破网关瓶颈。
 - **控制面代价模型（解析）**（`scripts/control_plane_cost.py`，`results_beta/control_plane/cost_model.csv`）：FIB/节点（SP）S1 2.93 / S4 0.58 / S5 0.18 / S6 3.40；HierLS 1.24–1.44。全球链路状态泛洪（每 epoch 每星一个 64 B LSA）占名义容量：S4 0.44%、S5 2.67%（默认 120 s 周期）——若 15 s 周期则 S4 3.56%、S5 21.3%；HierLS 区域泛洪 0.004%/0.013%（15 s 下 0.036%/0.107%）。收敛时间不建模（未给数字）。
 - 测试：P2 从 10 项增到 **12 项**（+`test_load_aware_ecmp_slack_splits_and_conserves_demand`、+`test_build_epoch_graph_accepts_failure_mask_and_index_list`）；总 16 + 12 + 38 = 66。
+
+**2026-12-23 深夜补全（投前低成本项）**：
+
+- `ci_ensemble_scale.py` 增加 `--load-fraction`（按负载分目录、汇总含 `load` 列）；在 root 主机（Python 3.11 + numpy 2.3.5 / pandas 3.0.3，sgp4 用 cp311 wheel 解压到 `pydeps/`）批量跑完：**S4/S5 全部六协议 × 5 次**、**S3 三负载 × 六协议 × 5 次**。
+  - S4：SP/SRv6/CGR-lite 0.2114±0.0054，LA 0.2181±0.0059，HierLS 0.2670±0.0057，GeoGrid 0.2113±0.0049；时延 79.2±0.7 / 79.2±0.7 / 194.8±1.4 / 85.5±0.7 ms；max_util 3.83–5.03（半宽 0.08–0.17）。
+  - S5：SP/SRv6/CGR 0.1914±0.0047，LA 0.1914±0.0045，HierLS 0.2240±0.0051，GeoGrid 0.1940±0.0048；时延 97.6±0.3 / 97.6±0.3 / 216.8±1.3 / 99.0±0.4 ms。
+  - S3 负载 0.8：SP 0.6698±0.0103、LA 0.6792±0.0090、HierLS 0.5542±0.0074、GeoGrid 0.6470±0.0074；负载 0.5：SP 0.9789±0.0100、HierLS 0.7655±0.0058；负载 0.2：全 1.000（HierLS 0.9996±0.0011）。
+- S4 故障实验（`failure_experiments.py --scenario s4 --load-fraction 0.8 --protocols sp`，`results_beta/failures/s4_load0.8/`）：故障窗内最热 5 条 ISL 边负载 92–98 Gbps；焊掉后交付 0.21050→0.21049、时延 79.287→79.313 ms（+0.026 ms）、跳数 33.51→33.52；整星 2 颗与随机 20 边指标完全不变。S4 也不被热点 ISL 故障影响（瓶颈仍是网关）。
+- P2 文档/测试计数不变（12 项）；推送后本地与远端一致。

@@ -1,2 +1,7 @@
-protocol,n,delivery_ratio_mean,delivery_ratio_sd,delivery_ratio_ci95_half,latency_ms_mean_mean,latency_ms_mean_sd,latency_ms_mean_ci95_half,avg_hops_mean,avg_hops_sd,avg_hops_ci95_half,max_util_mean,max_util_sd,max_util_ci95_half,loss_prob_mean_mean,loss_prob_mean_sd,loss_prob_mean_ci95_half,throughput_gbps_mean_mean,throughput_gbps_mean_sd,throughput_gbps_mean_ci95_half
-sp,5,0.1914,0.0038,0.0047,97.59,0.2227,0.2765,47.7654,0.1474,0.183,3.1564,0.029,0.0361,0.8086,0.0038,0.0047,245.0094,4.8822,6.0611
+protocol,n,load,delivery_ratio_mean,delivery_ratio_sd,delivery_ratio_ci95_half,latency_ms_mean_mean,latency_ms_mean_sd,latency_ms_mean_ci95_half,avg_hops_mean,avg_hops_sd,avg_hops_ci95_half,max_util_mean,max_util_sd,max_util_ci95_half,loss_prob_mean_mean,loss_prob_mean_sd,loss_prob_mean_ci95_half,throughput_gbps_mean_mean,throughput_gbps_mean_sd,throughput_gbps_mean_ci95_half
+cgr_lite,5,,0.1914,0.0038,0.0047,97.59,0.2227,0.2765,47.7654,0.1474,0.183,3.1564,0.029,0.0361,0.8086,0.0038,0.0047,245.0094,4.8822,6.0611
+geogrid,5,,0.194,0.0038,0.0048,99.0354,0.2847,0.3534,48.3373,0.1737,0.2156,3.1564,0.029,0.0361,0.806,0.0038,0.0048,248.2922,4.9082,6.0933
+hierls,5,,0.224,0.0041,0.0051,216.8205,1.047,1.2998,107.5422,0.3435,0.4264,4.4151,0.0832,0.1033,0.776,0.0041,0.0051,286.6685,5.2141,6.4731
+load_aware,5,,0.1914,0.0036,0.0045,97.6372,0.2206,0.2739,47.7419,0.1383,0.1716,3.1385,0.0308,0.0382,0.8086,0.0036,0.0045,244.9653,4.6661,5.7928
+sp,5,,0.1914,0.0038,0.0047,97.59,0.2227,0.2765,47.7654,0.1474,0.183,3.1564,0.029,0.0361,0.8086,0.0038,0.0047,245.0094,4.8822,6.0611
+srv6,5,,0.1914,0.0038,0.0047,97.59,0.2227,0.2765,47.7654,0.1474,0.183,3.1564,0.029,0.0361,0.8086,0.0038,0.0047,245.0094,4.8822,6.0611
