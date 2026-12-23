@@ -1,0 +1,60 @@
+[
+  {
+    "protocol": "sp",
+    "n_sats": "50000",
+    "active_gs": "30",
+    "n_flows": "10000",
+    "od_pairs": "870",
+    "total_demand_gbps": "1919.9999999999975",
+    "avg_hops": "33.506668998016046",
+    "latency_ms_mean": "79.28703858539458",
+    "loss_prob_mean": "0.789502340196464",
+    "delivery_ratio": "0.21049765980353596",
+    "max_util": "3.77258841370788",
+    "compute_time_s": "14.724478037998779",
+    "routing_epochs": "5",
+    "state_summary": "{'per_source_dijkstra': True}",
+    "notes": "centralized snapshot Dijkstra; max_hops=104"
+  },
+  {
+    "protocol": "load_aware",
+    "n_sats": "50000",
+    "active_gs": "30",
+    "n_flows": "10000",
+    "od_pairs": "870",
+    "total_demand_gbps": "1919.9999999999975",
+    "avg_hops": "33.84751101204457",
+    "latency_ms_mean": "79.35423265359307",
+    "loss_prob_mean": "0.781946025211038",
+    "delivery_ratio": "0.21805397478896205",
+    "max_util": "3.8923975965815205",
+    "compute_time_s": "14.63338205099717",
+    "routing_epochs": "5",
+    "state_summary": "{'per_source_dijkstra': True, 'cost': 'delay + congestion_penalty(prev epoch utilisation^2)'}",
+    "notes": "congestion-aware Dijkstra; max_hops=93"
+  },
+  {
+    "protocol": "load_aware_ecmp_s5",
+    "n_sats": 50000,
+    "active_gs": 30,
+    "n_flows": 10000,
+    "od_pairs": 870,
+    "total_demand_gbps": 1919.9999999999975,
+    "avg_hops": 33.372232846236805,
+    "latency_ms_mean": 88.07219726605675,
+    "loss_prob_mean": 0.7866254644976699,
+    "delivery_ratio": 0.2133745355023301,
+    "max_util": 3.9796654489953993,
+    "compute_time_s": 23.74918383399927,
+    "routing_epochs": 5,
+    "state_summary": {
+      "per_destination_dijkstra": true,
+      "n_ods": 870,
+      "ods_with_multiple_next_hops": 239,
+      "multipath_mean_edges_per_od": 391.2850574712644,
+      "slack_ms": 5.0,
+      "split": "equal among near-cost next hops within slack_ms (per destination DAG)"
+    },
+    "notes": "ECMP: 239/870 ODs have >1 equal-cost next hop at the source (delay weight -> ECMP == SP when no tie)"
+  }
+]

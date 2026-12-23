@@ -141,3 +141,17 @@ S1 在共享容量 + IPF 流量下仍无拥塞（负载 0.5 且每 GS 输入受�
 - S1（1,584 星 / 380 OD / 600 s，6 协议）：SP 算路 15 s 1.987 s → 30 s 1.153 → 60 s 0.758 → 120 s 0.511 s（线性 ≈ 0.32 s 固定 + 0.042 s/epoch）；HierLS 1.170 → 0.778 → 0.542 → 0.424 s（0.021 s/epoch）；GeoGrid 1.596 → 0.889 → 0.630 → 0.485 s。SP 时延 38.263 / 38.253 / 37.539 / 38.196 ms（极差 1.9%）；HierLS 74.923 / 74.763 / 73.569 / 73.740 ms；GeoGrid 59.949 / 59.715 / 58.974 / 58.591 ms。`max_util` SP 0.443–0.469、HierLS 0.679（120 s）–0.775（15/30 s）。
 - S6 完整 TLE（10,532 星 / 870 OD / 120 s，`sp`、`cgr_lite`）：SP 算路 15.470 / 13.428 / 11.252 / 12.601 s（1–8 个 epoch，固定开销约 11 s 主导，边际约 0.5 s/epoch）；cgr_lite 18.943 / 13.639 / 11.383 / 12.762 s；时延 40.545–40.625 ms（0.2%）。
 - 产物：`results_beta/subepoch/{s1_epoch30,s1_epoch120,s6_120_epoch30,s6_120_epoch120}/`、`epoch_sweep.{csv,json,png}`、`scripts/epoch_sweep.py`。PC 图：`epoch_sweep.png`（左：算路时间 vs 周期，log-log；右：平均时延 vs 周期，近乎水平）。
+
+## 8. 2026-12-23 晚：PC 投稿前补充实验 + 故障掩码 bug 修复
+
+**故障掩码 bug（重要）**：`flow_engine._failed_at` 返回的是长度 E 的**布尔掩码**，而 `build_epoch_graph` 把它当“边下标数组”用（`failed[np.asarray(idx, dtype=int64)] = True`），于是掩码被转成 0/1，实际只焊掉了第 0、1 条边。之前“S4 随机 20 边无影响 / 整星故障”的结论都基于此 bug，不能引用。现在 `build_epoch_graph` 同时接受布尔掩码与下标列表（`test_build_epoch_graph_accepts_failure_mask_and_index_list`），并重跑了 S1 故障实验。
+
+**与 PC 论文配套的新实验**（脚本在 `scripts/`，结果在 `results_beta/`）：
+
+- **10k 场景 S3**（`P1/configs/s3_10k.yaml`：10 壳层 × 10 面 × 100 星 = 10,000；`P2/configs/s3_10k_flow.yaml`；`results_beta/s3_10k/load{0.2,0.5,0.8}/comparison.csv`）：SP 交付 1.000/0.978/0.677、时延 58.4/59.1/65.0 ms、max_util 0.23/1.16/1.86；HierLS 57.5 跳 / 125–131 ms、算路 0.9 s（SP 2.3 s）；GeoGrid 回退 66.6%。
+- **S4/S5 需求扰动集成 CI**（`scripts/ci_ensemble_scale.py`，5 次 lognormal σ=0.2，SP）：S4 交付 0.2114 ± 0.0054、时延 79.24 ± 0.72 ms、max_util 3.830 ± 0.080；S5 交付 0.1914 ± 0.0047、时延 97.59 ± 0.28 ms、max_util 3.156 ± 0.036（`results_beta/{s4_ci,s5_ci}/`）。
+- **活跃 GS 子集**（`results_beta/gs_subset/`）：S1 10/20/46 个活跃 GS：SP 时延 40.9/38.3/28.8 ms、跳数 12.3/12.2/9.1、max_util 0.44/0.44/0.25（交付 1.0）；S4 15/30/60 GS：交付 0.270/0.210/0.155、时延 113.4/79.3/91.3 ms、max_util 4.21/3.77/5.49。绝对数随配置变，网关瓶颈与排序不变。
+- **故障实验**（`scripts/failure_experiments.py`，`results_beta/failures/`，故障窗 [240,360) s）：S1 0.5 负载下热点 top-5 ISL 边（21.8–23.0 Gbps，按窗口内平均负载选）→ 40/380 条路径改道，epoch 时延 38.368→38.400 ms（+0.03 ms），零丢包；整星 2 颗 +0.02 ms；随机 20 边 +0.01 ms。S1 0.8 负载：各变体交付 0.9970（随机 20 边 0.9968），热点 +0.03 ms（`results_beta/failures/s1_load0.8/`）。
+- **拥塞感知多路径 `load_aware_ecmp`**（`routing.py`：LoadAware 权重 + 允许 `dist[v] < dist[u]` 且 `dist[v]+w ≤ dist[u]+slack_ms` 的下一跳等概率分流；`flow_engine` 为它计算拥塞惩罚；`scripts/run_mlp_experiment.py`）：S1 slack 2/5/10 ms → 13.0 跳 / 40.6–41.8 ms（SP 12.2/38.3），交付 1.0；S4 slack 5 → 交付 0.213（SP 0.210、LA 0.218）、时延 88.1 ms、max_util 3.98。多路径打不破网关瓶颈。
+- **控制面代价模型（解析）**（`scripts/control_plane_cost.py`，`results_beta/control_plane/cost_model.csv`）：FIB/节点（SP）S1 2.93 / S4 0.58 / S5 0.18 / S6 3.40；HierLS 1.24–1.44。全球链路状态泛洪（每 epoch 每星一个 64 B LSA）占名义容量：S4 0.44%、S5 2.67%（默认 120 s 周期）——若 15 s 周期则 S4 3.56%、S5 21.3%；HierLS 区域泛洪 0.004%/0.013%（15 s 下 0.036%/0.107%）。收敛时间不建模（未给数字）。
+- 测试：P2 从 10 项增到 **12 项**（+`test_load_aware_ecmp_slack_splits_and_conserves_demand`、+`test_build_epoch_graph_accepts_failure_mask_and_index_list`）；总 16 + 12 + 38 = 66。

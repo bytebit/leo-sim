@@ -1,0 +1,134 @@
+[
+  {
+    "variant": "baseline",
+    "protocol": "sp",
+    "delivery_ratio": 0.9969902742587639,
+    "latency_ms_mean": 38.47538636357602,
+    "avg_hops": 12.194533013408837,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.003009725741236181,
+    "throughput_gbps_mean": 1276.1475510512178,
+    "compute_time_s": 0.7415263920011057
+  },
+  {
+    "variant": "baseline",
+    "protocol": "load_aware",
+    "delivery_ratio": 0.9977087079563766,
+    "latency_ms_mean": 38.44605879731085,
+    "avg_hops": 12.196797682796237,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.0022912920436233895,
+    "throughput_gbps_mean": 1277.067146184162,
+    "compute_time_s": 0.7287500390011701
+  },
+  {
+    "variant": "baseline",
+    "protocol": "cgr_lite",
+    "delivery_ratio": 0.9969902742587639,
+    "latency_ms_mean": 38.47538636357602,
+    "avg_hops": 12.194533013408837,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.003009725741236181,
+    "throughput_gbps_mean": 1276.1475510512178,
+    "compute_time_s": 0.7331375699977798
+  },
+  {
+    "variant": "hotspot5",
+    "protocol": "sp",
+    "delivery_ratio": 0.9969902742587639,
+    "latency_ms_mean": 38.48209122548713,
+    "avg_hops": 12.194533013408837,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.003009725741236181,
+    "throughput_gbps_mean": 1276.1475510512178,
+    "compute_time_s": 0.7310096770015662
+  },
+  {
+    "variant": "hotspot5",
+    "protocol": "load_aware",
+    "delivery_ratio": 0.9977087079563766,
+    "latency_ms_mean": 38.45268145600624,
+    "avg_hops": 12.209644027315589,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.0022912920436233895,
+    "throughput_gbps_mean": 1277.067146184162,
+    "compute_time_s": 0.7057376910015591
+  },
+  {
+    "variant": "hotspot5",
+    "protocol": "cgr_lite",
+    "delivery_ratio": 0.9969902742587639,
+    "latency_ms_mean": 38.48209122548713,
+    "avg_hops": 12.194533013408837,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.003009725741236181,
+    "throughput_gbps_mean": 1276.1475510512178,
+    "compute_time_s": 0.727840045998164
+  },
+  {
+    "variant": "wholesat2",
+    "protocol": "sp",
+    "delivery_ratio": 0.9969902742587639,
+    "latency_ms_mean": 38.47907651187111,
+    "avg_hops": 12.193096567564346,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.003009725741236181,
+    "throughput_gbps_mean": 1276.1475510512178,
+    "compute_time_s": 0.7294243619980989
+  },
+  {
+    "variant": "wholesat2",
+    "protocol": "load_aware",
+    "delivery_ratio": 0.9977087079563766,
+    "latency_ms_mean": 38.44978301767619,
+    "avg_hops": 12.197384197541451,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.0022912920436233895,
+    "throughput_gbps_mean": 1277.067146184162,
+    "compute_time_s": 0.7270571910012222
+  },
+  {
+    "variant": "wholesat2",
+    "protocol": "cgr_lite",
+    "delivery_ratio": 0.9969902742587639,
+    "latency_ms_mean": 38.47907651187111,
+    "avg_hops": 12.193096567564346,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.003009725741236181,
+    "throughput_gbps_mean": 1276.1475510512178,
+    "compute_time_s": 0.725490451000951
+  },
+  {
+    "variant": "random20",
+    "protocol": "sp",
+    "delivery_ratio": 0.9967712478742073,
+    "latency_ms_mean": 38.52181264693595,
+    "avg_hops": 12.192413877110273,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.003228752125792706,
+    "throughput_gbps_mean": 1275.8671972789855,
+    "compute_time_s": 0.8078149339999072
+  },
+  {
+    "variant": "random20",
+    "protocol": "load_aware",
+    "delivery_ratio": 0.99748968157182,
+    "latency_ms_mean": 38.492452666627045,
+    "avg_hops": 12.192560175958938,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.002510318428179915,
+    "throughput_gbps_mean": 1276.7867924119298,
+    "compute_time_s": 0.706810484000016
+  },
+  {
+    "variant": "random20",
+    "protocol": "cgr_lite",
+    "delivery_ratio": 0.9967712478742073,
+    "latency_ms_mean": 38.52181264693595,
+    "avg_hops": 12.192413877110273,
+    "max_util": 1.0815245371888373,
+    "loss_prob_mean": 0.003228752125792706,
+    "throughput_gbps_mean": 1275.8671972789855,
+    "compute_time_s": 0.9062322999998287
+  }
+]

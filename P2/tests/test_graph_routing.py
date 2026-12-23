@@ -69,3 +69,34 @@ def test_ecmp_splits_conserve_demand_and_paths_are_valid():
     hop_sol = compute_routes("ecmp_hop", g, fs, world, routing_cfg=cfg.raw["routing"])
     delay_sol = compute_routes("ecmp", g, fs, world, routing_cfg=cfg.raw["routing"])
     assert delay_sol.state_summary["ods_with_multiple_next_hops"] <= hop_sol.state_summary["ods_with_multiple_next_hops"]
+
+def test_load_aware_ecmp_slack_splits_and_conserves_demand():
+    cfg, world, fs, g = _setup()
+    sol = compute_routes("load_aware_ecmp", g, fs, world, penalty_ms=None, routing_cfg=cfg.raw["routing"])
+    assert sol.splits is not None and set(sol.splits) == set(sol.paths)
+    assert sol.state_summary["slack_ms"] > 0
+    for r in fs.od_table.itertuples():
+        key = (int(r.src_k), int(r.dst_k))
+        assert validate_path(g, sol.paths[key], g.gs_node(key[0]), g.gs_node(key[1]))
+        sh = sol.splits[key]
+        assert all(g.active_dir[e] for e in sh) and all(0.0 < v <= 1.0 + 1e-9 for v in sh.values())
+        src = g.gs_node(key[0])
+        assert sum(sh.get(int(eid), 0.0) for _, eid in g.adj[src]) == pytest.approx(1.0)
+    # slack multipath never produces fewer source next-hop choices than exact ECMP
+    exact = compute_routes("ecmp", g, fs, world, routing_cfg=cfg.raw["routing"])
+    assert (sol.state_summary["ods_with_multiple_next_hops"]
+            >= exact.state_summary["ods_with_multiple_next_hops"])
+
+
+def test_build_epoch_graph_accepts_failure_mask_and_index_list():
+    cfg, world, fs, g = _setup()
+    mask = np.zeros(g.n_edges, dtype=bool)
+    mask[[3, 7, 11]] = True
+    gm = build_epoch_graph(world, fs.active_gs_indices, 0.0, gs_links_per_gs=1, failed_edges=mask)
+    gi = build_epoch_graph(world, fs.active_gs_indices, 0.0, gs_links_per_gs=1, failed_edges=np.array([3, 7, 11]))
+    for e in (3, 7, 11):
+        assert not gm.active_dir[2 * e] and not gm.active_dir[2 * e + 1]
+        assert not gi.active_dir[2 * e] and not gi.active_dir[2 * e + 1]
+    # an unrelated edge stays active
+    other = next(e for e in range(g.n_edges) if e not in (3, 7, 11))
+    assert gm.active_dir[2 * other] == g.active_dir[2 * other]

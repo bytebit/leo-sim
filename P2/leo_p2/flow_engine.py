@@ -160,7 +160,7 @@ def run_flow_simulation(
         graph = build_epoch_graph(world, flow_set.active_gs_indices, float(t_ep), failed_edges=failed,
                                   gs_links_per_gs=A, failed_sats=failed_sats)
         penalty = None
-        if protocol in {"load_aware", "loadaware"}:
+        if protocol in {"load_aware", "loadaware", "load_aware_ecmp", "la_ecmp", "mlp"}:
             penalty = congestion_penalty(load_ema, graph.cap_gbps, graph.active_dir, congestion_weight=cw, scale_ms=penalty_scale)
         elif protocol in {"cgr_lite", "cgr"}:
             penalty = np.zeros(D, dtype=np.float64)

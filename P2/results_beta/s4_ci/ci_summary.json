@@ -1,0 +1,24 @@
+[
+  {
+    "protocol": "sp",
+    "n": 5,
+    "delivery_ratio_mean": 0.2114,
+    "delivery_ratio_sd": 0.0043,
+    "delivery_ratio_ci95_half": 0.0054,
+    "latency_ms_mean_mean": 79.2364,
+    "latency_ms_mean_sd": 0.5837,
+    "latency_ms_mean_ci95_half": 0.7246,
+    "avg_hops_mean": 33.4343,
+    "avg_hops_sd": 0.2634,
+    "avg_hops_ci95_half": 0.327,
+    "max_util_mean": 3.8299,
+    "max_util_sd": 0.0648,
+    "max_util_ci95_half": 0.0804,
+    "loss_prob_mean_mean": 0.7886,
+    "loss_prob_mean_sd": 0.0043,
+    "loss_prob_mean_ci95_half": 0.0054,
+    "throughput_gbps_mean_mean": 405.9494,
+    "throughput_gbps_mean_sd": 8.3485,
+    "throughput_gbps_mean_ci95_half": 10.3644
+  }
+]

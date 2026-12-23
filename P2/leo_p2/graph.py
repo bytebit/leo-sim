@@ -73,7 +73,12 @@ def build_epoch_graph(
     valid_e = valid.copy()
     failed = np.zeros(E, dtype=bool)
     if failed_edges is not None:
-        failed[np.asarray(failed_edges, dtype=np.int64)] = True
+        fe = np.asarray(failed_edges)
+        if fe.dtype == bool:
+            # booleans are a mask over the E undirected candidate edges (what flow_engine passes)
+            failed = fe.copy()
+        else:
+            failed[fe.astype(np.int64)] = True
         valid_e &= ~failed
     failed_sat_mask = np.zeros(n, dtype=bool) if failed_sats is None else np.asarray(failed_sats, dtype=bool)
     if failed_sats is not None:

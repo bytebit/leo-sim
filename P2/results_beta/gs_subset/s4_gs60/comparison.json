@@ -1,0 +1,28 @@
+[
+  {
+    "protocol": "sp",
+    "scenario_id": "s4_50k_flow",
+    "n_sats": 50000,
+    "active_gs": 60,
+    "n_flows": 10000,
+    "od_pairs": 3540,
+    "total_demand_gbps": 3840.0000000000077,
+    "avg_hops": 37.33979892673768,
+    "fallback_fraction": 0.0,
+    "avg_sr_header_bytes": 0.0,
+    "latency_ms_mean": 91.27709489100526,
+    "latency_ms_p95_step_mean": 156.92744914963515,
+    "loss_prob_mean": 0.8445872473558469,
+    "delivery_ratio": 0.1554127526441531,
+    "throughput_gbps_mean": 596.7849701535483,
+    "max_util": 5.485533433183735,
+    "avg_util": 0.003583341642990287,
+    "peak_queue_mb": 25197.896044525998,
+    "compute_time_s": 30.988060128998768,
+    "routing_epochs": 5,
+    "state_summary": {
+      "per_source_dijkstra": true
+    },
+    "notes": "centralized snapshot Dijkstra; max_hops=93"
+  }
+]

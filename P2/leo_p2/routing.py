@@ -243,7 +243,7 @@ def _reverse_adj(graph):
     return rev
 
 
-def route_ecmp(graph, flow_set, weight, protocol="ecmp", tol=1e-6) -> RoutingSolution:
+def route_ecmp(graph, flow_set, weight, protocol="ecmp", tol=1e-6, slack_ms=0.0) -> RoutingSolution:
     """Equal-cost multipath (ECMP) over the per-destination shortest-path DAG (fluid model).
 
     For every destination GS, Dijkstra from the destination over the reversed graph gives
@@ -256,6 +256,11 @@ def route_ecmp(graph, flow_set, weight, protocol="ecmp", tol=1e-6) -> RoutingSol
     With the engine's delay weight exact ties are rare (ECMP then equals SP); the `ecmp_hop`
     registration uses one unit per active edge so that ties (and splitting) actually occur.
     Per-OD sampled latency still follows the primary path - an accepted approximation.
+
+    ``slack_ms > 0`` relaxes the tie set: a next hop qualifies when ``dist[v] + w <= dist[u] + slack_ms``
+    and ``dist[v] < dist[u]`` (strictly decreasing distance keeps the DAG acyclic).  With the LoadAware
+    weight (delay + congestion penalty of the previous epoch) this becomes a congestion-aware multipath
+    (``load_aware_ecmp``): near-cost paths are used and congestion pushes traffic to the cheaper ones.
     """
     t0 = time.perf_counter()
     demand = flow_set.od_demand()
@@ -279,6 +284,10 @@ def route_ecmp(graph, flow_set, weight, protocol="ecmp", tol=1e-6) -> RoutingSol
                 raise RuntimeError(f"no path for OD ({sk},{dk}) in {graph.t_s}s graph")
 
             def _nexts(u):
+                if slack_ms > 0.0:
+                    limit = dist[u] + slack_ms + tol
+                    return [(v, eid) for (v, eid) in graph.adj[u]
+                            if dist[v] < dist[u] and dist[v] + w[eid] <= limit]
                 return [(v, eid) for (v, eid) in graph.adj[u] if dist[v] + w[eid] <= dist[u] + tol]
 
             # forward propagation from the source (nodes are visited in decreasing dist order)
@@ -326,7 +335,10 @@ def route_ecmp(graph, flow_set, weight, protocol="ecmp", tol=1e-6) -> RoutingSol
                                           "ods_with_multiple_next_hops": int(n_tied),
                                           "multipath_mean_edges_per_od":
                                               float(sum(len(s) for s in splits.values()) / max(len(splits), 1)),
-                                          "split": "equal among equal-cost next hops (per destination SPT)"},
+                                          "slack_ms": float(slack_ms),
+                                          "split": ("equal among near-cost next hops within slack_ms (per destination DAG)"
+                                                    if slack_ms > 0 else
+                                                    "equal among equal-cost next hops (per destination SPT)")},
                            notes=(f"ECMP: {n_tied}/{len(paths)} ODs have >1 equal-cost next hop at the source "
                                   f"(delay weight -> ECMP == SP when no tie)"),
                            compute_time_s=time.perf_counter() - t0, splits=splits)
@@ -643,6 +655,9 @@ def compute_routes(protocol: str, graph, flow_set, world, penalty_ms: np.ndarray
         return route_rip_like(graph, flow_set, weight, protocol=protocol)
     if protocol in {"ecmp", "ecmp_delay"}:
         return route_ecmp(graph, flow_set, weight, protocol=protocol)
+    if protocol in {"load_aware_ecmp", "la_ecmp", "mlp"}:
+        return route_ecmp(graph, flow_set, weight, protocol=protocol,
+                          slack_ms=float(cfg.get("ecmp_slack_ms", 5.0)))
     if protocol in {"ecmp_hop", "ecmp_hops"}:
         hop_weight = np.where(graph.active_dir, 1.0, 1e12)
         return route_ecmp(graph, flow_set, hop_weight, protocol=protocol)

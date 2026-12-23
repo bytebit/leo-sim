@@ -16,7 +16,7 @@ P2-alpha 把 P1 的轨道/拓扑底座接到“网络层”：在组合的“卫
 ```bash
 cd P2
 pip install --break-system-packages -r requirements.txt   # 复用 P1 环境 + pandas/numpy/matplotlib/sgp4/pytest
-python3 -m pytest -q                                     # 10 个测试（含 beta 增量、示例协议 hop_count、IGP 参照 rip_like/ospf_like、ECMP 分流）
+python3 -m pytest -q                                     # 12 个测试（含 beta 增量、示例协议 hop_count、IGP 参照 rip_like/ospf_like、ECMP 分流、load_aware_ecmp、故障掩码）
 
 # 单场景、单协议
 python3 -m leo_p2.cli run --config configs/s4_50k_flow.yaml --protocol sp --outdir results/s4_50k/sp
@@ -65,7 +65,7 @@ P2/
 │   ├── s5_100k_flow.yaml       # S5 100,000 星 / 20 活跃 GS / 10,000 流 / 600 s（压力包络）
 │   ├── s6_tle_flow.yaml        # S6 真实 TLE 5,952 星 / 30 活跃 GS / 2,000 流 / 600 s
 │   └── s4_50k_failure.yaml     # 同 S4 + 240–360 s 随机 20 条 ISL 中断
-├── tests/                      # 10 个 pytest（流量、图与路径、流级引擎、故障、beta 新增、示例 hop_count、IGP 参照、ECMP 分流）
+├── tests/                      # 12 个 pytest（流量、图与路径、流级引擎、故障、beta 新增、示例 hop_count、IGP 参照、ECMP、load_aware_ecmp、故障掩码）
 ├── scripts/
 │   ├── aggregate_p2.py         # 汇总 + 图 + HTML 看板
 │   └── run_p2_alpha.sh         # 一键复现 P2-alpha 结果
@@ -187,7 +187,7 @@ loss_e = overflow_e / (load_e · dt)          # 路径丢包 = 1 − Π(1 − lo
 | S4 50k / 300–500 GS / 10k 流 / 600 s | **部分达成** | 50k 全量流级、10k 流、600 s 跑通；活跃 GS=30（非 300–500），见边界 |
 | S5 100k 压力 | 部分达成 | 100k × 10k 流 × 600 s 的 SP/LoadAware/HierLS 跑通；非全量 500 GS、非全协议 |
 | E1/E2 初版结果 | 部分 | S1/S4/S5/S6 对比已产出；E1 拓扑统计沿用 P1；系统敏感性扫描未做 |
-| 可复现/测试 | 完成（alpha） | 10 个 pytest；一键脚本；CSV/JSON/图 |
+| 可复现/测试 | 完成（alpha） | 12 个 pytest；一键脚本；CSV/JSON/图 |
 
 ---
 
@@ -232,6 +232,18 @@ loss_e = overflow_e / (load_e · dt)          # 路径丢包 = 1 − Π(1 − lo
 | S6 | cgr_lite 算路 s / 时延 ms | 18.943 / 40.673 | 13.639 / 40.673 | 11.383 / 40.601 | 12.762 / 40.552 |
 
 读法：S1 算路时间对路由次数近似线性（SP 约 0.32 s 固定 + 0.042 s/epoch；HierLS 0.021 s/epoch，约一半）；S6 的 11–15 s 被固定开销（世界/图构建 + 第 1 个 epoch，约 11 s）主导，边际约 0.5 s/epoch（cgr_lite 约 1.0）。所有周期下时延极差 < 2%（S1 SP 37.54–38.26 ms，S6 SP 0.2%），`max_util` S1 在 0.443–0.469（SP）、0.679–0.775（HierLS）之间。结论与 §5.1 一致：路由周期主要影响算路成本，不影响路径质量；亚 epoch 的真正代价在未建模的控制面。
+
+---
+
+### 5.3 2026-12-23 晚：PC 投稿前补充实验
+
+- **故障掩码 bug 修复**：`flow_engine` 传给 `build_epoch_graph` 的是布尔掩码，旧代码按“下标”解释（只焊掉第 0、1 条边），此前“随机 20 边无影响”的结论不能引用；现 `build_epoch_graph` 同时接受掩码与下标列表。
+- **S3 10k**（`configs/s3_10k_flow.yaml`，10 壳层×10 面×100 星）：`results_beta/s3_10k/load{0.2,0.5,0.8}/`；SP 交付 1.000/0.978/0.677、时延 58.4/59.1/65.0 ms。
+- **S4/S5 CI**（`scripts/ci_ensemble_scale.py`，5 次需求扰动）：S4 交付 0.2114±0.0054、时延 79.24±0.72 ms；S5 交付 0.1914±0.0047、时延 97.59±0.28 ms（`results_beta/{s4_ci,s5_ci}/`）。
+- **活跃 GS 子集**（`results_beta/gs_subset/`）：S1 10/20/46 GS → SP 时延 40.9/38.3/28.8 ms；S4 15/30/60 GS → 交付 0.270/0.210/0.155。
+- **故障**（`scripts/failure_experiments.py`，`results_beta/failures/`）：S1 热点 top-5 ISL 边 → 40/380 路径改道、+0.03 ms、零丢包；整星 2 颗 +0.02 ms。
+- **拥塞感知多路径 `load_aware_ecmp`**（`scripts/run_mlp_experiment.py`，`results_beta/mlp/`）：S1 13.0 跳/40.6–41.8 ms（变差）；S4 交付 0.213 vs SP 0.210 / LA 0.218、时延 88.1 ms。
+- **控制面代价模型**（`scripts/control_plane_cost.py`，`results_beta/control_plane/cost_model.csv`）：SP FIB/节点 0.18–3.4；全球泛洪占容量 S4 0.44%、S5 2.67%（15 s 周期时 3.56%、21.3%）；HierLS 0.004–0.013%。
 
 ---
 

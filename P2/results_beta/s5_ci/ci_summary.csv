@@ -1,0 +1,2 @@
+protocol,n,delivery_ratio_mean,delivery_ratio_sd,delivery_ratio_ci95_half,latency_ms_mean_mean,latency_ms_mean_sd,latency_ms_mean_ci95_half,avg_hops_mean,avg_hops_sd,avg_hops_ci95_half,max_util_mean,max_util_sd,max_util_ci95_half,loss_prob_mean_mean,loss_prob_mean_sd,loss_prob_mean_ci95_half,throughput_gbps_mean_mean,throughput_gbps_mean_sd,throughput_gbps_mean_ci95_half
+sp,5,0.1914,0.0038,0.0047,97.59,0.2227,0.2765,47.7654,0.1474,0.183,3.1564,0.029,0.0361,0.8086,0.0038,0.0047,245.0094,4.8822,6.0611
