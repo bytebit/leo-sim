@@ -6,7 +6,20 @@
 
 Real-TLE topology and contact intervals (P1) → flow-level routing (P2, *K2*) → packet-level slices with CBR / TCP-SACK / QUIC / MPQUIC / DTN abstractions (P3, *K3*), plus a local web console.
 
-> Research prototype — α–η increments, December 2026. P1 12 tests · P2 8 tests · P3 31 tests (all green).
+> Research prototype — α–η increments, December 2026. P1 12 tests · P2 8 tests · P3 32 tests (all green).
+
+---
+
+## New to LEO? Start with [`learn/`](learn/README.md)
+
+If you are a student new to LEO satellite networks, begin with the Chinese learning section [`learn/`](learn/README.md). It explains every technical term in this repository from scratch, in the order the simulator uses them:
+
+- **9 chapters** — Kepler orbits & Walker constellations · TLE & SGP4 · coordinates, time & visibility · laser ISLs & contact intervals · graphs & routing · OD traffic & the flow level (K2) · slices & transport protocols (K3) · statistics, censoring & reproducibility · nine hands-on labs
+- **9 labs** — runnable commands on P1/P2/P3 (TLE anatomy, Walker vs. TLE topology, contact censoring, hardware sensitivity, six routing protocols, a new `hop_count` protocol, slice sweeps, a 0.5 s outage on TCP/QUIC/DTN, bootstrap CIs)
+- **[Glossary](learn/术语表.md)** — ~140 Chinese–English terms with one-line definitions and chapter references
+- Three reading routes: ~40 min overview · ~3 h entry (chapters 1–7 + labs 1/3/5) · ~1 week deep read
+
+Key English terms are given in parentheses at first use, and the lab commands are language-independent. If anything is unclear or wrong, please open an issue.
 
 ---
 
@@ -34,7 +47,8 @@ P2/        K2 flow-level engine: 6 routing baselines, fluid queues, failures,
 P3/        K3 packet-level slice engine + transport abstractions + experiments
            α (CBR) · β (TCP/QUIC/MPQUIC) · γ (outages/DTN/fairness) · δ (phase/params)
            · ε/ζ (P1 contact-gap driven outages, prefix & full TLE)
-           · η (full-catalogue gap ensemble, bootstrap 95% CI)   (leo_p3, 31 tests)
+           · η (full-catalogue gap ensemble, bootstrap 95% CI)   (leo_p3, 32 tests)
+learn/     beginner guide (Chinese): 9 chapters, 9 labs, ~140-term glossary
 P1/configs, P2/configs          scenario YAMLs (s0 smoke, s1 1.6k, s4 50k, s5 100k, s6 TLE …)
 P3/scripts                      resumable experiment drivers (alpha … eta)
 P3/leo_p3/webapp.py, webui.html local web console
@@ -57,7 +71,7 @@ python3 -m pip install -r P1/requirements.txt        # same set for P2
 
 (cd P1 && python3 -m pytest -q)                      # 12 passed
 (cd P2 && python3 -m pytest -q)                      # 8 passed
-(cd P3 && python3 -m pytest -q)                      # 31 passed
+(cd P3 && python3 -m pytest -q)                      # 32 passed
 ```
 
 ### Run the three layers
@@ -122,7 +136,7 @@ LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented i
 - No real kernel protocol stack yet — transport layers are slice-level abstractions (not wire-compatible). An L4 replay slice (`tc/netem` + Linux TCP CUBIC/BBR + quiche) is the next planned step.
 - Background traffic is fluid; only the foreground flow(s) on the slice are packet-level. To keep BDPs tractable on one machine, transport experiments scale capacities and background by `cap_scale` (e.g. 1e-3 → 57 Mbps bottleneck, BDP 217 packets); comparisons are relative within a slice.
 - Link capacity is a configured rate; there is no RF/SNR/Doppler/weather link budget, no energy/thermal model, no 5G-NTN RAN.
-- Most published tables are single deterministic runs; ensembles / confidence intervals and measurement calibration (Starlink / WetLinks) are on the roadmap.
+- Most published tables (α–ζ) are single deterministic runs; the η gap ensemble (bootstrap 95 % CI) and the routing demand-ensemble (t intervals) add the first uncertainty quantification. Measurement calibration (Starlink / WetLinks) is still on the roadmap.
 - K3 does not model routing reconvergence inside a slice; topology dynamics enter via K2 epochs and `LinkSpec.outages`.
 
 **Roadmap.** Run the generated L4 replay (`P3/scripts/l4_replay_gen.py` → `tc/netem` + `ip netns` + iperf3 / quiche) on a privileged host and calibrate it against the abstractions → CUBIC/BBR abstractions in K3 → contact-plan / CGR-TEG routing and 15 s handover-cycle models → link-budget / Doppler → measurement calibration → `CITATION.cff`.
@@ -133,6 +147,7 @@ LEO-Sim is a **simulation**, not an emulator. Known boundaries (all documented i
 
 | Document | Content |
 |---|---|
+| [`learn/`](learn/README.md) | Beginner learning section (Chinese): 9 chapters, 9 labs, glossary — start here if you are new to LEO |
 | [`用户手册.md`](用户手册.md) | Full user manual (Chinese): environment, P1/P2/P3 usage, parameters, result fields, FAQ, extension guide |
 | [`P3/docs/`](P3/docs/) | Eight stage reports: [`P3_阶段报告.md`](P3/docs/P3_阶段报告.md) (α), [`P3_beta_阶段报告.md`](P3/docs/P3_beta_阶段报告.md), [`P3_gamma_阶段报告.md`](P3/docs/P3_gamma_阶段报告.md), [`P3_delta_阶段报告.md`](P3/docs/P3_delta_阶段报告.md), [`P3_epsilon_阶段报告.md`](P3/docs/P3_epsilon_阶段报告.md), [`P3_zeta_阶段报告.md`](P3/docs/P3_zeta_阶段报告.md), [`P3_eta_阶段报告.md`](P3/docs/P3_eta_阶段报告.md), [`P3_theta_阶段报告.md`](P3/docs/P3_theta_阶段报告.md) |
 | [`P2/docs/`](P2/docs/) | [`P2_阶段报告.md`](P2/docs/P2_阶段报告.md), [`P2_beta_阶段报告.md`](P2/docs/P2_beta_阶段报告.md), [`如何仿真一个新的星间路由协议.md`](P2/docs/如何仿真一个新的星间路由协议.md) |
