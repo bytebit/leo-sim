@@ -176,6 +176,34 @@ def _parse_quic(raw: Path):
     return rows
 
 
+def _parse_quiche(d: Path):
+    """quiche (Rust) HTTP/3 download: one txt per run with rc / elapsed_s / response bytes."""
+    rows = []
+    qdir = d / "raw_quiche"
+    if not qdir.exists():
+        return rows
+    for f in sorted(qdir.glob("quiche_*.txt")):
+        m = re.match(r"quiche_(?P<cc>[a-z]+)(?P<nohs>_nohs)?_gap(?P<gap>[\d.]+)\.txt", f.name)
+        if not m:
+            continue
+        lines = [ln.strip() for ln in f.read_text().splitlines() if ln.strip()]
+        me = re.search(r"elapsed_s=([\d.]+)", lines[0]) if lines else None
+        rc = re.search(r"rc=(-?\d+)", lines[0]) if lines else None
+        if me is None:
+            continue
+        elapsed = float(me.group(1))
+        size = int(lines[1]) if len(lines) > 1 and lines[1].isdigit() else 0
+        rows.append({
+            "cc": m.group("cc"), "gap_s": float(m.group("gap")),
+            "hystart": not bool(m.group("nohs")),
+            "rc": int(rc.group(1)) if rc else None,
+            "response_bytes": size, "completed": bool(rc and rc.group(1) == "0" and size > 0),
+            "elapsed_s": round(elapsed, 3),
+            "mbps": round(size * 8.0 / elapsed / 1e6, 2) if elapsed > 0 and size else 0.0,
+        })
+    return rows
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="parse_l4_replay.py")
     ap.add_argument("--dir", default=str(DEFAULT_DIR))
@@ -186,6 +214,7 @@ def main(argv=None) -> int:
     summary = _summarise(reps)
     traj = _parse_traj(raw)
     quic = _parse_quic(d)
+    quiche = _parse_quiche(d)
     qdisc = _parse_qdisc(raw)
     if qdisc:
         tot = {}
@@ -206,10 +235,11 @@ def main(argv=None) -> int:
     write_csv(d / "l4_cwnd_trajectory.csv", traj)
     write_csv(d / "l4_qdisc_drops.csv", qdisc)
     write_csv(d / "l4_quic_summary.csv", quic)
+    write_csv(d / "l4_quiche_summary.csv", quiche)
     (d / "l4_summary.json").write_text(json.dumps({"bottleneck_mbps": BOTTLENECK_KBIT / 1000.0,
                                                     "reps": reps, "summary": summary}, indent=2), encoding="utf-8")
     print(f"reps={len(reps)} summary={len(summary)} traj_samples={len(traj)} qdisc_rows={len(qdisc)} "
-          f"quic_rows={len(quic)} -> {d}")
+          f"quic_rows={len(quic)} quiche_rows={len(quiche)} -> {d}")
     hdr = f"{'cc':<6}{'gap':>5}{'sent Mbps':>10}{'recv Mbps':>10}{'retr':>8}{'int1':>8}{'int2':>8}{'drops':>7}"
     print(hdr)
     for r in summary:
@@ -222,6 +252,10 @@ def main(argv=None) -> int:
             print(f"{r['cc']:<8}{r['gap_s']:5.2f}{r['bytes_2s_mb']:8.2f}{r['mbps_2s']:9.1f}{r['mbps_4s']:9.1f}"
                   f"{(r['completion_s'] if r['completion_s'] is not None else float('nan')):9.2f}"
                   f"{(r['mean_mbps_to_completion'] if r['mean_mbps_to_completion'] is not None else float('nan')):10.1f}")
+    if quiche:
+        print(f"{'quiche':<8}{'gap':>5}{'hystart':>8}{'elapsed s':>10}{'Mbps':>8}")
+        for r in quiche:
+            print(f"{r['cc']:<8}{r['gap_s']:5.2f}{str(r['hystart']):>8}{r['elapsed_s']:10.3f}{r['mbps']:8.1f}")
     return 0
 
 

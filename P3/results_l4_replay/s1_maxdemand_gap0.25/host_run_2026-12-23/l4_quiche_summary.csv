@@ -1,0 +1,8 @@
+cc,gap_s,hystart,rc,response_bytes,completed,elapsed_s,mbps
+bbr,0.25,True,0,25165824,True,4.669,43.12
+bbr,0.0,True,0,25165824,True,4.28,47.04
+cubic,0.25,True,0,25165824,True,8.899,22.62
+cubic,0.0,True,0,25165824,True,7.4,27.21
+cubic,0.0,False,0,25165824,True,4.324,46.56
+reno,0.25,True,0,25165824,True,4.775,42.16
+reno,0.0,True,0,25165824,True,4.364,46.13

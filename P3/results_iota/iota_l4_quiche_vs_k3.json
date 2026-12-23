@@ -1,0 +1,80 @@
+[
+  {
+    "cc": "bbr",
+    "gap_s": 0.25,
+    "l4_quiche_mbps": 43.12,
+    "l4_quiche_elapsed_s": 4.669,
+    "l4_quiche_payload_mb": 25.166,
+    "k3_goodput_gbps": 0.0442,
+    "k3_goodput_mbps": 44.23,
+    "l4_over_k3_goodput": 0.975,
+    "k3_retransmission_ratio": 0.0721,
+    "k3_queue_drops": 677,
+    "k3_timeouts": 2
+  },
+  {
+    "cc": "bbr",
+    "gap_s": 0.0,
+    "l4_quiche_mbps": 47.04,
+    "l4_quiche_elapsed_s": 4.28,
+    "l4_quiche_payload_mb": 25.166,
+    "k3_goodput_gbps": 0.053,
+    "k3_goodput_mbps": 52.97,
+    "l4_over_k3_goodput": 0.888,
+    "k3_retransmission_ratio": 0.0277,
+    "k3_queue_drops": 314,
+    "k3_timeouts": 0
+  },
+  {
+    "cc": "cubic",
+    "gap_s": 0.25,
+    "l4_quiche_mbps": 22.62,
+    "l4_quiche_elapsed_s": 8.899,
+    "l4_quiche_payload_mb": 25.166,
+    "k3_goodput_gbps": 0.0213,
+    "k3_goodput_mbps": 21.35,
+    "l4_over_k3_goodput": 1.06,
+    "k3_retransmission_ratio": 0.1505,
+    "k3_queue_drops": 545,
+    "k3_timeouts": 2
+  },
+  {
+    "cc": "cubic",
+    "gap_s": 0.0,
+    "l4_quiche_mbps": 27.21,
+    "l4_quiche_elapsed_s": 7.4,
+    "l4_quiche_payload_mb": 25.166,
+    "k3_goodput_gbps": 0.0539,
+    "k3_goodput_mbps": 53.93,
+    "l4_over_k3_goodput": 0.505,
+    "k3_retransmission_ratio": 0.0188,
+    "k3_queue_drops": 215,
+    "k3_timeouts": 0
+  },
+  {
+    "cc": "reno",
+    "gap_s": 0.25,
+    "l4_quiche_mbps": 42.16,
+    "l4_quiche_elapsed_s": 4.775,
+    "l4_quiche_payload_mb": 25.166,
+    "k3_goodput_gbps": 0.0206,
+    "k3_goodput_mbps": 20.56,
+    "l4_over_k3_goodput": 2.051,
+    "k3_retransmission_ratio": 0.0535,
+    "k3_queue_drops": 238,
+    "k3_timeouts": 2
+  },
+  {
+    "cc": "reno",
+    "gap_s": 0.0,
+    "l4_quiche_mbps": 46.13,
+    "l4_quiche_elapsed_s": 4.364,
+    "l4_quiche_payload_mb": 25.166,
+    "k3_goodput_gbps": 0.037,
+    "k3_goodput_mbps": 36.99,
+    "l4_over_k3_goodput": 1.247,
+    "k3_retransmission_ratio": 0.0239,
+    "k3_queue_drops": 189,
+    "k3_timeouts": 0
+  }
+]

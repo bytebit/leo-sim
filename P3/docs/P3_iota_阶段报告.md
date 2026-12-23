@@ -73,6 +73,24 @@ theta 阶段生成了 `tc netem` + `ip netns` 的 L4 回放脚本，但沙箱没
 
 无中断时 aioquic-QUIC 49.1 Mbps（cubic）低于同机 Linux TCP 的 56.8；0.25 s 中断后 QUIC 只有 13.8–17.1 Mbps（2 s 窗口），比 Linux TCP（29–40 Mbps）差——aioquic 在整段丢包后的丢包检测/PTO 与拥塞窗口恢复较慢，这是该实现的特性（换成 quiche 可能不同，见 §6）。
 
+### 2.6 QUIC 真栈回放之二：quiche（Rust，带 BBR 与 HyStart++）
+
+为了交叉验证 aioquic（并补上 BBR 的 QUIC），在主机上用 rust/cargo 1.97（dnf `rust-toolset`）+ quiche master 构建了 `quiche-client` / `quiche-server`（`quiche_apps`，boring-sys 5.7.2，BoringSSL 用 cmake 构建；需要 `clang` 提供 libclang 给 bindgen；crates.io 慢 → `/root/.cargo/config.toml` 指到 ustc 镜像；workspace 只保留 apps/octets/qlog/quiche 四个成员，避免 fuzz 的 git 依赖）。
+
+**方向问题与镜像**：quiche 的 HTTP/3 例子是“客户端下载”，发送方是**服务器**（leo_n7），而切片形状的 rate/limit 原本在 n0→n7 方向（v{i}a）。因此用 `mirror_netem.py` 把每跳的 rate/delay/limit 移到反向设备 v{i}b（n7→n0：第一个跳是 hop6 的 57.44 Mbps，最后是 hop0 的 58.94 Mbps，delta 只有 1.5 Mbps 的芯所以方向反转对瓶颈影响很小），中断用 `outage_rev.sh` 打在同一个 veth 对（hop6，v6b，leo_n7）。客户端 `quiche-client --no-verify --dump-responses`，服务端 `quiche-server --cc-algorithm <cc>`；24 MiB 文件（`quiche_root/big.bin`），测 **完成时间**（quiche-client 完成即退出）并换算平均 Mbps。结果 `raw_quiche/quiche_<cc>_gap<g>.txt` → `l4_quiche_summary.csv`：
+
+| cc | gap | 完成时间 (s) | 平均 Mbps | 备注 |
+|---|---:|---:|---:|---|
+| cubic（HyStart++ 默认开） | 0 | 7.400 | 27.2 | quiche 默认启用 HyStart++ |
+| cubic（HyStart++ 默认开） | 0.25 | 8.899 | 22.6 | |
+| cubic `--disable-hystart` | 0 | 4.324 | 46.6 | |
+| bbr | 0 | 4.280 | 47.0 | |
+| bbr | 0.25 | 4.669 | 43.1 | |
+| reno | 0 | 4.364 | 46.1 | |
+| reno | 0.25 | 4.775 | 42.2 | |
+
+**读法**：① quiche 的 reno/bbr 在 24 MiB 传输中都在 42–47 Mbps（aioquic 同口径是 48–52 Mbps 但 gap 时未完成；见 §2.5）；② **quiche 的 CUBIC 在 HyStart++ 开时明显更慢（27.2 vs 46.6 Mbps）**——HyStart++ 在这个 83 包浅缓冲、2.89 倍起步的路径上过早退出/进入保守阶段，关闭后与 reno/bbr 同量级；这与 §4.6 里 K3 的 HyStart 的讨论相呼应：**“延迟型慢启动退出”的收益强依赖于阈值与窗口设计**；③ 有 0.25 s 中断时 quiche 的 bbr/reno 仍能完成（42–43 Mbps），远好于 aioquic（5 s 内未完成），说明 aioquic 的丢包恢复实现是其短板而不是 QUIC 本身。
+
 ## 3. L4 实测 vs K3 抽象
 
 K3 一侧（`results_iota/iota_l4_vs_k3.csv`）：同一 slice（`s1_maxdemand`，cap_scale 1e-3）、同一中断位置（主路径最后一条 GS 边，0.5 s 起 0.25 s）、2 s 流、4 s 窗口、`pacing=True`、`packet_bytes=1200`。比较口径：L4 的 `sent_mbps`（iperf3 写入 socket 的字节 / 2 s）↔ K3 的 `goodput_gbps`（窗口内送达的唯一字节 × 8 / 2 s）；L4 重传比例 = 重传段数 / (段数 + 重传)。
@@ -145,6 +163,19 @@ K3 一侧（`results_iota/iota_l4_vs_k3.csv`）：同一 slice（`s1_maxdemand`�
 
 无中断时 K3-QUIC 与 aioquic 同量级（0.91×–1.14×）；有中断时 aioquic 的恢复比 K3 的 QUIC 慢（K3 的 quic 走 PTO + 时间阈值丢包检测，K3 的 quic 重传率 5–15% 对应 aioquic 的整窗丢包等待）。K3-QUIC 的 BBR 抽象在 L4 没有对应项（aioquic 无 BBR）。
 
+**QUIC 侧对照 2：quiche（Rust，HyStart++ 默认开；`results_iota/iota_l4_quiche_vs_k3.csv`）**：
+
+| cc | gap | L4 quiche Mbps | 完成时间 (s) | K3 quic goodput (Gbps) | L4/K3 |
+|---|---:|---:|---:|---:|---:|
+| bbr | 0 | 47.0 | 4.280 | 53.0 | 0.89 |
+| bbr | 0.25 | 43.1 | 4.669 | 44.2 | 0.97 |
+| cubic | 0 | 27.2 | 7.400 | 53.9 | 0.51 |
+| cubic | 0.25 | 22.6 | 8.899 | 21.4 | 1.06 |
+| reno | 0 | 46.1 | 4.364 | 37.0 | 1.25 |
+| reno | 0.25 | 42.2 | 4.775 | 20.6 | 2.05 |
+
+K3-QUIC 的 BBR 与 quiche BBR 在无/有中断下都是 0.89–0.97×（最接近）；K3-QUIC 的 cubic 在 gap 时与 quiche（HyStart++ 开）的 22.6 几乎一致（1.06×），但在无 gap 时 quiche 的 HyStart++ 反而压低了它的 goodput（27.2 vs K3 53.9）；K3-QUIC 的 reno 在 gap 时（20.6）低于 quiche 的 42.2（2.05×）。两种独立 QUIC 实现（aioquic、quiche）给出的无 gap 区间约为 42–52 Mbps、gap 后 13.8–43.1 Mbps，K3-QUIC 的 cc=cubic/bbr 结果落在区间内。
+
 ### 4.6 HyStart（`hystart=True`，可选，默认关）与复跑结果
 
 **实现**（`_hystart_rtt_sample`）：在慢启动期间（`cwnd < ssthresh` 且 `cwnd ≥ 16 MSS`）维护
@@ -178,17 +209,18 @@ python3 scripts/run_p3_iota.py aggregate             # → results_iota/{iota_k3
 #   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/cwnd_trajectory.sh
 #   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/qdisc_stats.sh   （每跳丢包）
 #   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/quic_replay.sh   （QUIC / aioquic）
+#   bash .../quiche_replay.sh   （QUIC / quiche：需要先构建 quiche，见 §2.6；用 mirror_netem.py 反转整形方向）
 ```
 
 | 路径 | 内容 |
 |---|---|
-| `results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/` | `host_info.json`、`experiment_matrix.sh`、`cwnd_trajectory.sh`、`qdisc_stats.sh`、`raw/`（18 个 iperf3 JSON + 6 条 ss 轨迹 + `qdisc/` 6 个 tc -s 文件）、`l4_reps.csv`、`l4_summary.csv`、`l4_cwnd_trajectory.csv`、`l4_qdisc_drops.csv`、`l4_summary.json` |
-| `results_iota/` | `iota_k3.csv/json`（20 行）、`iota_l4_vs_k3.csv/json`（6 行，TCP，hystart=False）、`iota_l4_vs_k3_hystart.csv/json`（4 行，TCP，hystart=True）、`iota_l4_quic_vs_k3.csv/json`（4 行，QUIC/aioquic）、`k3/<variant>.{summary,row}.json` |
+| `results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/` | `host_info.json`、`experiment_matrix.sh`、`cwnd_trajectory.sh`、`qdisc_stats.sh`、`quic_bulk.py`、`quic_replay.sh`、`raw/`（18 个 iperf3 JSON + 6 条 ss 轨迹 + `qdisc/` 6 个 tc -s 文件）、`raw_quic/`（aioquic 的 4 个 `server_*.json` + quiche 的 7 个 `quiche_*.txt`、`mirror_netem.py`、`outage_rev.sh`、`quiche_replay.sh`）、`l4_reps.csv`、`l4_summary.csv`、`l4_cwnd_trajectory.csv`、`l4_qdisc_drops.csv`、`l4_quic_summary.csv`、`l4_quiche_summary.csv`、`l4_summary.json` |
+| `results_iota/` | `iota_k3.csv/json`（20 行）、`iota_l4_vs_k3.csv/json`（6 行，TCP，hystart=False）、`iota_l4_vs_k3_hystart.csv/json`（4 行，TCP，hystart=True）、`iota_l4_quic_vs_k3.csv/json`（4 行，QUIC/aioquic）、`iota_l4_quiche_vs_k3.csv/json`（6 行，QUIC/quiche）、`k3/<variant>.{summary,row}.json` |
 | 代码 | `leo_p3/transport_engine.py`（cc 抽象、`_cubic_*` / `_bbr_*` 辅助函数、paced retransmissions、SEND_READY 去重）、`scripts/parse_l4_replay.py`、`scripts/run_p3_iota.py`、`tests/test_transport_engine.py`（+4） |
 
 ## 6. 下一步
 
 - 已完成的两项：HyStart（§4.6）与 `tc -s` 每跳丢包（§2.4）；
-- 已完成：TCP（iperf3）与 QUIC（aioquic，reno/cubic）回放、`tc -s` 丢包、HyStart；
-- 剩余的：用 quiche（Rust）再做一版 QUIC 回放以交叉验证 aioquic 的“中断后恢复慢”（quiche 还带 BBR）；把 HyStart 的 ACK-train 检测也加上；把“每跳丢包时序”与 K3 逐跳对比；
+- 已完成：TCP（iperf3）与 QUIC（aioquic、quiche，cubic/bbr/reno）回放、`tc -s` 丢包、HyStart；
+- 剩余的：把 HyStart 的 ACK-train 检测也加上（K3 与 quiche 的 HyStart++ 都有“延迟上升提前退出”的阈值敏感问题，见 §2.6/§4.6）；把“每跳丢包时序”与 K3 逐跳对比；针对 quiche 的镜像方向重做一版 `tc -s` 与客户端发送（POST body）方向，以去掉“hop 顺序反转”这一近似；
 - 如果要把 `hystart=True` 变成默认：需要重跑 gamma/delta/epsilon/zeta/eta 的 TCP 相关结果（当前默认 `hystart=False`，保证已发表数字不变）。

@@ -1,0 +1,2 @@
+cc=cubic gap=0 rc=0 elapsed_s=7.400
+25165824
