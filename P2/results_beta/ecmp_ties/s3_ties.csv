@@ -1,0 +1,6 @@
+scenario,t_s,n_od,ods_multiple_next_hops,frac,max_next_hops,min_positive_gap_ms,aligned_nonzero_weights
+s3,0.0,380,0,0.0,1,0.026544,0
+s3,120.0,380,0,0.0,1,0.061338,0
+s3,240.0,380,0,0.0,1,0.085275,0
+s3,360.0,380,0,0.0,1,0.008736,0
+s3,480.0,380,0,0.0,1,0.038569,0

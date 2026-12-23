@@ -1,0 +1,102 @@
+[
+  {
+    "scenario": "s6",
+    "t_s": 0.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.003009,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 60.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.003954,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 120.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.00094,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 180.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.000986,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 240.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.003016,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 300.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.018116,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 360.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.009259,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 420.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.009994,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 480.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.001395,
+    "aligned_nonzero_weights": 0
+  },
+  {
+    "scenario": "s6",
+    "t_s": 540.0,
+    "n_od": 870,
+    "ods_multiple_next_hops": 0,
+    "frac": 0.0,
+    "max_next_hops": 1,
+    "min_positive_gap_ms": 0.003564,
+    "aligned_nonzero_weights": 0
+  }
+]

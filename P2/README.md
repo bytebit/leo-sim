@@ -247,6 +247,16 @@ loss_e = overflow_e / (load_e · dt)          # 路径丢包 = 1 − Π(1 − lo
 
 ---
 
+### 5.4 2026-12-24：PC 大修配套（评审回应）
+
+- **记账消融**：`scripts/accounting_ablation.py` — S4 DSP：旧 0.823 → 共享 GS 0.213 → 共享+IPF 0.210。
+- **控制面 v2**：`scripts/control_plane_cost.py` 重写（状态按 FIB 8 B / LSA 64 B 同口径：S4 3202 vs 38 kB/node、S5 6401 vs 45；泛洪分母改 ISL 总容量 <0.0002%，15 s 下 S5 仍 <0.001%）；旧表存 `control_plane/cost_model_v1_legacy.csv`。
+- **epoch 重复计时 + 过载扫描**：`scripts/epoch_sweep_runs.py` → `results_beta/epoch_runs/`（S1 0.50+0.052·n_ep，S6 全目录 0.14+0.60·n_ep，R²≈0.999；S3 0.8 负载 6 协议 × 15–120 s）。
+- **ECMP 并列统计**：`scripts/ecmp_tie_stats.py` → `results_beta/ecmp_ties/`（S1 10 + S3 5 + S6 10 个 epoch 全部 0 并列；最小正 gap 0.26–8.7 µs）。
+- **LoadAware-ECMP 配对集成**：`s4_ci` 增第 7 个协议（5 次）：0.2142±0.0063，配对差 vs LA −0.0039±0.0005、时延 +8.73 ms → 负结果。
+
+---
+
 ## 6. 已知边界与 P2-beta 待办
 
 **模型边界（必须在论文/汇报中保留）**

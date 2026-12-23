@@ -164,3 +164,12 @@ S1 在共享容量 + IPF 流量下仍无拥塞（负载 0.5 且每 GS 输入受�
   - S3 负载 0.8：SP 0.6698±0.0103、LA 0.6792±0.0090、HierLS 0.5542±0.0074、GeoGrid 0.6470±0.0074；负载 0.5：SP 0.9789±0.0100、HierLS 0.7655±0.0058；负载 0.2：全 1.000（HierLS 0.9996±0.0011）。
 - S4 故障实验（`failure_experiments.py --scenario s4 --load-fraction 0.8 --protocols sp`，`results_beta/failures/s4_load0.8/`）：故障窗内最热 5 条 ISL 边负载 92–98 Gbps；焊掉后交付 0.21050→0.21049、时延 79.287→79.313 ms（+0.026 ms）、跳数 33.51→33.52；整星 2 颗与随机 20 边指标完全不变。S4 也不被热点 ISL 故障影响（瓶颈仍是网关）。
 - P2 文档/测试计数不变（12 项）；推送后本地与远端一致。
+
+## 9. 2026-12-24：PC 大修稿对应的引擎/模型补充（评审回应）
+
+- **记账解耦消融**（`scripts/accounting_ablation.py` → `results_beta/accounting_ablation.json`）：S4 0.8 负载 DSP——旧记账（每条逻辑馈线 80 Gbps、无 IPF）0.823；共享 GS 容量（式 1）但不用 IPF 0.213；共享 + IPF 0.210。0.82→0.21 几乎全部来自共享容量记账。
+- **控制面代价模型 v2**（`scripts/control_plane_cost.py` 重写；旧表保存为 `results_beta/control_plane/cost_model_v1_legacy.csv`）：状态按同一单位（每节点：K 个 FIB 条目×8 B + N 条 LSA×64 B；HierLS 1 父指针 + 区内 LSDB/摘要）：S1 102.8 vs 9.2 kB、S3 641 vs 33、S4 3202 vs 38、S5 6401 vs 45、S6 383 vs 13（HierLS 省 11–143×）。泛洪分母改为总活跃 ISL 容量（t=0 由引擎求和）：默认 epoch <0.0002%，15 s 周期 S5 342 Gbps 仍 <0.001%；旧 v1 的 “2.7% / 超 1% 预算” 是用了网关容量作分母，已撤回。ISL 总容量：S1 633,600、S3 3,385,400、S4 20,000,000、S5 40,000,000、S6 2,242,900 Gbps。
+- **epoch 重复计时 + 过载场景扫描**（`scripts/epoch_sweep_runs.py` → `results_beta/epoch_runs/`，4-vCPU 主机、同进程 3 次重复）：S1 DSP 0.50+0.052·n_ep s（R²=0.9995；2.57/1.57/1.02/0.75，sd 0.06/0.11/0.02/0.01）；S6 全目录 DSP 0.14+0.60·n_ep（R²=0.999；4.95/2.44/1.33/0.78，sd 0.41/0.10/0.16/0.09）；旧单次非单调来自每个点都是新进程首次调用。S3 0.8 负载 × 6 协议 × 15–120 s：交付 SP 0.666/0.666/0.676/0.677、HierLS 0.561/0.560/0.558/0.561、GeoGrid 0.656/0.657/0.654/0.653、LA 0.688/0.688/0.692/0.686；时延变化 <0.4 ms。
+- **ECMP 并列统计**（`scripts/ecmp_tie_stats.py` → `results_beta/ecmp_ties/`）：逐 epoch 在源点统计等代价下一跳（tol=1e-6 ms）：S1 10 epoch 全 0/380、S3 5 epoch 0/380、S6 TLE 10 epoch 0/870（25 epoch、12,290 OD-epoch）；最小正 gap 0.26 µs / 8.7 µs / 0.94 µs。S4/S5 未枚举。
+- **LoadAware-ECMP 需求集成**（`s4_ci` 增第 7 个协议，5 次）：0.2142±0.0063、87.9±0.8 ms；配对差 vs LoadAware −0.0039±0.0005 delivery、+8.73±0.13 ms；vs DSP +0.0028±0.0011、+8.71±0.12 ms——相对单路径 LoadAware 更差（负结果）。
+- 引擎未改；P2 测试仍 12 项。

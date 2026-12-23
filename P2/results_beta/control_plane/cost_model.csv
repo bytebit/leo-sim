@@ -1,25 +1,31 @@
-scenario,protocol,n_sats,od_pairs,epoch_s,fib_entries,fib_per_node,flood_bytes_per_epoch,flood_bytes_per_s,capacity_gbps,flood_pct_of_capacity,note
-S1,sp,1584,380,60.0,4634.0,2.93,160579584.0,2676326.0,1600.0,0.00134,global link-state flooding (analytic)
-S1,srv6,1584,380,60.0,4634.0,2.93,160579584.0,2676326.0,1600.0,0.00134,global link-state flooding (analytic)
-S1,load_aware,1584,380,60.0,4632.0,2.92,160579584.0,2676326.0,1600.0,0.00134,global link-state flooding (analytic)
-S1,hierls,1584,380,60.0,1968.0,1.24,13390848.0,223181.0,1600.0,0.00011,"area flooding + area summaries (12 areas, 32 area-graph nodes)"
-S1,geogrid,1584,380,60.0,3.0,0.0,0.0,0.0,1600.0,0.0,stateless greedy; SP fallback for 0.0% of demand uses the SP-like table
-S1,cgr_lite,1584,380,60.0,4634.0,2.93,160579584.0,2676326.0,1600.0,0.00134,global link-state flooding (analytic)
-S4,sp,50000,870,120.0,29151.0,0.58,160000000000.0,1333333333.0,2400.0,0.44444,global link-state flooding (analytic)
-S4,srv6,50000,870,120.0,29151.0,0.58,160000000000.0,1333333333.0,2400.0,0.44444,global link-state flooding (analytic)
-S4,load_aware,50000,870,120.0,29447.0,0.59,160000000000.0,1333333333.0,2400.0,0.44444,global link-state flooding (analytic)
-S4,hierls,50000,870,120.0,63000.0,1.26,1600640000.0,13338667.0,2400.0,0.00445,"area flooding + area summaries (100 areas, 130 area-graph nodes)"
-S4,geogrid,50000,870,120.0,26104.0,0.52,0.0,0.0,2400.0,0.0,stateless greedy; SP fallback for 84.1% of demand uses the SP-like table
-S4,cgr_lite,50000,870,120.0,29151.0,0.58,160000000000.0,1333333333.0,2400.0,0.44444,global link-state flooding (analytic)
-S5,sp,100000,380,120.0,18093.0,0.18,640000000000.0,5333333333.0,1600.0,2.66667,global link-state flooding (analytic)
-S5,srv6,100000,380,120.0,18093.0,0.18,640000000000.0,5333333333.0,1600.0,2.66667,global link-state flooding (analytic)
-S5,load_aware,100000,380,120.0,18087.0,0.18,640000000000.0,5333333333.0,1600.0,2.66667,global link-state flooding (analytic)
-S5,hierls,100000,380,120.0,144000.0,1.44,3202560000.0,26688000.0,1600.0,0.01334,"area flooding + area summaries (200 areas, 220 area-graph nodes)"
-S5,geogrid,100000,380,120.0,16292.0,0.16,0.0,0.0,1600.0,0.0,stateless greedy; SP fallback for 89.0% of demand uses the SP-like table
-S5,cgr_lite,100000,380,120.0,18093.0,0.18,640000000000.0,5333333333.0,1600.0,2.66667,global link-state flooding (analytic)
-S6,sp,5952,870,60.0,20254.0,3.4,2267283456.0,37788058.0,2400.0,0.0126,global link-state flooding (analytic)
-S6,srv6,5952,870,60.0,20254.0,3.4,2267283456.0,37788058.0,2400.0,0.0126,global link-state flooding (analytic)
-S6,load_aware,5952,870,60.0,20076.0,3.37,2267283456.0,37788058.0,2400.0,0.0126,global link-state flooding (analytic)
-S6,hierls,5952,870,60.0,8328.0,1.4,63063040.0,1051051.0,2400.0,0.00035,"area flooding + area summaries (36 areas, 66 area-graph nodes)"
-S6,geogrid,5952,870,60.0,8568.0,1.44,0.0,0.0,2400.0,0.0,stateless greedy; SP fallback for 32.3% of demand uses the SP-like table
-S6,cgr_lite,5952,870,60.0,20536.0,3.45,2267283456.0,37788058.0,2400.0,0.0126,global link-state flooding (analytic)
+scenario,protocol,n_sats,n_gs,fib_entries_per_node,lsdb_records_per_node,state_bytes_per_node,flood_bytes_per_epoch,flood_bytes_per_s,isl_cap_gbps_total,flood_pct_of_isl_cap,note
+S1,sp,1584,20,20.0,1604.0,102816.0,164557568.0,2742626.0,633600.0,0.0,destination-based table (K entries) + global LSDB (N records)
+S1,srv6,1584,20,0.0,1604.0,102656.0,164557568.0,2742626.0,633600.0,0.0,path carried as SID list in header (48+16h B); no destination FIB entries
+S1,load_aware,1584,20,20.0,1604.0,102816.0,164557568.0,2742626.0,633600.0,0.0,destination-based table (K entries) + global LSDB (N records)
+S1,hierls,1584,20,1.0,144.0,9224.0,13390848.0,223181.0,633600.0,0.0,satellite: 1 parent entry + 132+12 records; hub: 12 area-graph entries; area flooding
+S1,geogrid,1584,20,0.0,0.0,0.0,0.0,0.0,633600.0,0.0,stateless (coordinates only); SP fallback would need the destination table
+S1,cgr_lite,1584,20,20.0,1604.0,102816.0,164557568.0,2742626.0,633600.0,0.0,destination-based table (K entries) + global LSDB (N records)
+S3,sp,10000,20,20.0,10020.0,641440.0,6424984320.0,53541536.0,3385400.0,1e-05,destination-based table (K entries) + global LSDB (N records)
+S3,srv6,10000,20,0.0,10020.0,641280.0,6424984320.0,53541536.0,3385400.0,1e-05,path carried as SID list in header (48+16h B); no destination FIB entries
+S3,load_aware,10000,20,20.0,10020.0,641440.0,6424984320.0,53541536.0,3385400.0,1e-05,destination-based table (K entries) + global LSDB (N records)
+S3,hierls,10000,20,1.0,520.0,33288.0,320025600.0,2666880.0,3385400.0,0.0,satellite: 1 parent entry + 500+20 records; hub: 20 area-graph entries; area flooding
+S3,geogrid,10000,20,0.0,0.0,0.0,0.0,0.0,3385400.0,0.0,stateless (coordinates only); SP fallback would need the destination table
+S3,cgr_lite,10000,20,20.0,10020.0,641440.0,6424984320.0,53541536.0,3385400.0,1e-05,destination-based table (K entries) + global LSDB (N records)
+S4,sp,50000,30,30.0,50030.0,3202160.0,160188855680.0,1334907131.0,20000000.0,5e-05,destination-based table (K entries) + global LSDB (N records)
+S4,srv6,50000,30,0.0,50030.0,3201920.0,160188855680.0,1334907131.0,20000000.0,5e-05,path carried as SID list in header (48+16h B); no destination FIB entries
+S4,load_aware,50000,30,30.0,50030.0,3202160.0,160188855680.0,1334907131.0,20000000.0,5e-05,destination-based table (K entries) + global LSDB (N records)
+S4,hierls,50000,30,1.0,600.0,38408.0,1600640000.0,13338667.0,20000000.0,0.0,satellite: 1 parent entry + 500+100 records; hub: 100 area-graph entries; area flooding
+S4,geogrid,50000,30,0.0,0.0,0.0,0.0,0.0,20000000.0,0.0,stateless (coordinates only); SP fallback would need the destination table
+S4,cgr_lite,50000,30,30.0,50030.0,3202160.0,160188855680.0,1334907131.0,20000000.0,5e-05,destination-based table (K entries) + global LSDB (N records)
+S5,sp,100000,20,20.0,100020.0,6401440.0,640249624320.0,5335413536.0,40000000.0,0.00011,destination-based table (K entries) + global LSDB (N records)
+S5,srv6,100000,20,0.0,100020.0,6401280.0,640249624320.0,5335413536.0,40000000.0,0.00011,path carried as SID list in header (48+16h B); no destination FIB entries
+S5,load_aware,100000,20,20.0,100020.0,6401440.0,640249624320.0,5335413536.0,40000000.0,0.00011,destination-based table (K entries) + global LSDB (N records)
+S5,hierls,100000,20,1.0,700.0,44808.0,3202560000.0,26688000.0,40000000.0,0.0,satellite: 1 parent entry + 500+200 records; hub: 200 area-graph entries; area flooding
+S5,geogrid,100000,20,0.0,0.0,0.0,0.0,0.0,40000000.0,0.0,stateless (coordinates only); SP fallback would need the destination table
+S5,cgr_lite,100000,20,20.0,100020.0,6401440.0,640249624320.0,5335413536.0,40000000.0,0.00011,destination-based table (K entries) + global LSDB (N records)
+S6,sp,5952,30,30.0,5982.0,383088.0,2289813888.0,38163565.0,2242900.0,1e-05,destination-based table (K entries) + global LSDB (N records)
+S6,srv6,5952,30,0.0,5982.0,382848.0,2289813888.0,38163565.0,2242900.0,1e-05,path carried as SID list in header (48+16h B); no destination FIB entries
+S6,load_aware,5952,30,30.0,5982.0,383088.0,2289813888.0,38163565.0,2242900.0,1e-05,destination-based table (K entries) + global LSDB (N records)
+S6,hierls,5952,30,1.0,201.3,12893.3,63063040.0,1051051.0,2242900.0,0.0,satellite: 1 parent entry + 165+36 records; hub: 36 area-graph entries; area flooding
+S6,geogrid,5952,30,0.0,0.0,0.0,0.0,0.0,2242900.0,0.0,stateless (coordinates only); SP fallback would need the destination table
+S6,cgr_lite,5952,30,30.0,5982.0,383088.0,2289813888.0,38163565.0,2242900.0,1e-05,destination-based table (K entries) + global LSDB (N records)
