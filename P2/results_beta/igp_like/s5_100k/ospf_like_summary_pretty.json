@@ -1,0 +1,29 @@
+{
+  "protocol": "ospf_like",
+  "scenario_id": "s5_100k_flow",
+  "n_sats": 100000,
+  "active_gs": 20,
+  "n_flows": 10000,
+  "od_pairs": 380,
+  "total_demand_gbps": 1280.0000000000002,
+  "avg_hops": 42.03726348055451,
+  "fallback_fraction": 0.0,
+  "avg_sr_header_bytes": 0.0,
+  "latency_ms_mean": 108.97881630644488,
+  "latency_ms_p95_step_mean": 223.70452785425545,
+  "loss_prob_mean": 0.822437162080039,
+  "delivery_ratio": 0.17756283791996097,
+  "throughput_gbps_mean": 227.28043253755038,
+  "max_util": 4.928539613833141,
+  "avg_util": 0.0006725582022250191,
+  "peak_queue_mb": 8562.22853454127,
+  "compute_time_s": 20.368845007000346,
+  "routing_epochs": 5,
+  "state_summary": {
+    "per_source_dijkstra": true,
+    "ospf_reference_gbps": 100.0,
+    "active_edges": 400158,
+    "active_edges_cost_1": 400158
+  },
+  "notes": "OSPF-style cost = max(1, floor(100 Gbps / link bw)); 400158/400158 active links cost 1; max_hops=98"
+}

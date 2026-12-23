@@ -180,6 +180,60 @@ def route_hop_count(graph, flow_set, weight=None, protocol="hop_count") -> Routi
                            compute_time_s=time.perf_counter() - t0)
 
 
+RIP_MAX_HOPS = 15
+
+
+def route_rip_like(graph, flow_set, weight=None, protocol="rip_like", max_hops: int = RIP_MAX_HOPS) -> RoutingSolution:
+    """RIP-style reference: pure hop count plus the classic 15-hop diameter limit.
+
+    RIP is a distance-vector protocol whose metric is the hop count with "16 = infinity".
+    Inside this platform (no control plane) the metric is simply the least-hop shortest path;
+    the engine requires a path for every OD, so paths longer than `max_hops` are still returned
+    but counted in `state_summary` (`ods_over_limit`, `demand_fraction_over_limit`) - that
+    share is what a real RIP domain could not reach.
+    """
+    t0 = time.perf_counter()
+    hop_weight = np.where(graph.active_dir, 1.0, 1e12)       # pure hops (no delay tie-break)
+    paths, _, state = _sp_paths(graph, flow_set, hop_weight)
+    demand = flow_set.od_demand()
+    total = sum(demand.values()) or 1.0
+    over = [k for k, p_ in paths.items() if len(p_) > max_hops]
+    over_demand = sum(demand.get(k, 0.0) for k in over)
+    avg_h, max_h = _hop_stats(paths, flow_set)
+    return RoutingSolution(protocol=protocol, paths=paths, avg_hops=avg_h, avg_segments=avg_h,
+                           state_summary={**state, "rip_max_hops": int(max_hops),
+                                          "ods_over_limit": len(over),
+                                          "demand_fraction_over_limit": float(over_demand / total)},
+                           notes=(f"RIP-style hop count; {len(over)} ODs ({100.0 * over_demand / total:.1f}% of demand) "
+                                  f"exceed the {max_hops}-hop RIP limit; max_hops={max_h:.0f}"),
+                           compute_time_s=time.perf_counter() - t0)
+
+
+def route_ospf_like(graph, flow_set, weight=None, protocol="ospf_like", ref_gbps: float = 100.0) -> RoutingSolution:
+    """OSPF-style reference: integer interface cost = max(1, floor(reference_bw / link_bw)).
+
+    With this repository's capacities (ISL 100-200 Gbps, GS feeder 80 Gbps) and a typical
+    reference bandwidth (10-100 Gbps) every active link rounds to cost 1, so the default OSPF
+    metric degenerates to least-hop routing - and without a delay term the equal-hop ties are
+    broken arbitrarily (OSPF would spread them as ECMP; here one shortest-tree path is kept).
+    `state_summary` reports how many active links actually got cost 1.
+    """
+    t0 = time.perf_counter()
+    cost = np.maximum(1.0, np.floor(ref_gbps / np.maximum(graph.cap_gbps, 1e-9)))
+    ospf_weight = np.where(graph.active_dir, cost, 1e12)
+    paths, _, state = _sp_paths(graph, flow_set, ospf_weight)
+    avg_h, max_h = _hop_stats(paths, flow_set)
+    act = graph.active_dir
+    return RoutingSolution(protocol=protocol, paths=paths, avg_hops=avg_h, avg_segments=avg_h,
+                           state_summary={**state, "ospf_reference_gbps": float(ref_gbps),
+                                          "active_edges": int(np.sum(act)),
+                                          "active_edges_cost_1": int(np.sum(act & (ospf_weight <= 1.0)))},
+                           notes=(f"OSPF-style cost = max(1, floor({ref_gbps:g} Gbps / link bw)); "
+                                  f"{int(np.sum(act & (ospf_weight <= 1.0)))}/{int(np.sum(act))} active links cost 1; "
+                                  f"max_hops={max_h:.0f}"),
+                           compute_time_s=time.perf_counter() - t0)
+
+
 def route_geogrid(graph, flow_set, weight) -> RoutingSolution:
     """Greedy geographic walk on the combined sat+GS graph, SP fallback when stuck."""
     t0 = time.perf_counter()
@@ -487,6 +541,11 @@ def compute_routes(protocol: str, graph, flow_set, world, penalty_ms: np.ndarray
         return sol
     if protocol in {"hop_count", "min_hop", "least_hop"}:
         return route_hop_count(graph, flow_set, weight, protocol=protocol)
+    if protocol in {"rip_like", "rip"}:
+        return route_rip_like(graph, flow_set, weight, protocol=protocol)
+    if protocol in {"ospf_like", "ospf"}:
+        return route_ospf_like(graph, flow_set, weight, protocol=protocol,
+                               ref_gbps=float(cfg.get("ospf_reference_gbps", 100.0)))
     if protocol in {"cgr_lite", "cgr"}:
         sol = route_sp(graph, flow_set, weight, protocol="cgr_lite")
         sol.notes = "CGR-lite: SP with one-epoch contact-lookahead penalty on edges leaving the contact set"

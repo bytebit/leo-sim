@@ -6,7 +6,7 @@
 
 Real-TLE topology and contact intervals (P1) → flow-level routing (P2, *K2*) → packet-level slices with CBR / TCP-SACK / QUIC / MPQUIC / DTN abstractions (P3, *K3*), plus a local web console.
 
-> Research prototype — α–ι increments, December 2026. P1 12 tests · P2 8 tests · P3 38 tests (all green).
+> Research prototype — α–ι increments, December 2026. P1 12 tests · P2 9 tests · P3 38 tests (all green).
 
 ---
 
@@ -43,7 +43,7 @@ The literature is split between **flow-level / analytical design tools** that sc
 P1/        Orbit & topology kernel: TLE/SGP4, Walker, terminal-constrained ISL, contacts,
            CLI + HTTP query API + static dashboards               (leo_sim, 12 tests)
 P2/        K2 flow-level engine: 6 routing baselines, fluid queues, failures,
-           P2-beta (shared GS capacity, IPF traffic, CGR-lite)     (leo_p2,  8 tests)
+           P2-beta (shared GS capacity, IPF traffic, CGR-lite)     (leo_p2,  9 tests)
 P3/        K3 packet-level slice engine + transport abstractions + experiments
            α (CBR) · β (TCP/QUIC/MPQUIC) · γ (outages/DTN/fairness) · δ (phase/params)
            · ε/ζ (P1 contact-gap driven outages, prefix & full TLE)
@@ -72,7 +72,7 @@ cd leo-sim
 python3 -m pip install -r P1/requirements.txt        # same set for P2
 
 (cd P1 && python3 -m pytest -q)                      # 12 passed
-(cd P2 && python3 -m pytest -q)                      # 8 passed
+(cd P2 && python3 -m pytest -q)                      # 9 passed
 (cd P3 && python3 -m pytest -q)                      # 38 passed
 ```
 

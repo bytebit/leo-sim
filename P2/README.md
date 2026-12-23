@@ -14,7 +14,7 @@ P2-alpha 把 P1 的轨道/拓扑底座接到“网络层”：在组合的“卫
 ```bash
 cd P2
 pip install --break-system-packages -r requirements.txt   # 复用 P1 环境 + pandas/numpy/matplotlib/sgp4/pytest
-python3 -m pytest -q                                     # 8 个测试（含 beta 增量与示例协议 hop_count）
+python3 -m pytest -q                                     # 9 个测试（含 beta 增量、示例协议 hop_count、IGP 参照 rip_like/ospf_like）
 
 # 单场景、单协议
 python3 -m leo_p2.cli run --config configs/s4_50k_flow.yaml --protocol sp --outdir results/s4_50k/sp
@@ -63,7 +63,7 @@ P2/
 │   ├── s5_100k_flow.yaml       # S5 100,000 星 / 20 活跃 GS / 10,000 流 / 600 s（压力包络）
 │   ├── s6_tle_flow.yaml        # S6 真实 TLE 5,952 星 / 30 活跃 GS / 2,000 流 / 600 s
 │   └── s4_50k_failure.yaml     # 同 S4 + 240–360 s 随机 20 条 ISL 中断
-├── tests/                      # 8 个 pytest（流量、图与路径、流级引擎、故障、beta 新增、示例 hop_count）
+├── tests/                      # 9 个 pytest（流量、图与路径、流级引擎、故障、beta 新增、示例 hop_count、IGP 参照）
 ├── scripts/
 │   ├── aggregate_p2.py         # 汇总 + 图 + HTML 看板
 │   └── run_p2_alpha.sh         # 一键复现 P2-alpha 结果
@@ -116,6 +116,12 @@ loss_e = overflow_e / (load_e · dt)          # 路径丢包 = 1 − Π(1 − lo
 | `load_aware` | 边权 = 传播时延 + `congestion_scale_ms × congestion_weight × util_prev²`（上一周期负载利用率） | 第一周期等价 SP；无滞回/无 ECMP，100k 下出现“震荡式绕路”，见报告 |
 | `hierls` | 两级枢纽/区域：Walker 按 `(shell, plane // planes_per_area)` 划区（S4/S5 为 100/200 区），TLE 按 6×6 经纬网格（36 区）；区内以枢纽为根建局部最短路树；区域图 = 区域枢纽 + GS 节点；跨区边取相邻区最优边界 ISL；GS 经“馈电边 + 区内树”接入 | 每星仅存“到枢纽的父指针/距离”，区域图约 130/220 节点；不可达时回退 SP 并计入 `fallback_fraction` |
 | `geogrid` | 组合图上朝目的 GS 的 ECEF 距离贪心转发（访问集合防环，最多 128 步），失败回退 SP | 多壳层网关桥接下贪心常失败，`fallback_fraction` 高（S4 84%），如实报告 |
+| `cgr_lite` | SP + 一 epoch 接触前瞻：当前活跃但下一 epoch 不再活跃的 ISL 边加 `cgr_outage_penalty_ms=25 ms`（beta） | 非完整 CGR/TEG；S1 与 SP 相同，S6 TLE 40.29 ms / 23.6 跳 |
+| `hop_count`（示例） | 最少跳 + `1e-3·delay_ms` 平局打破（接入新协议的模板，见 `docs/如何仿真一个新的星间路由协议.md`） | S1 10.23 跳 / 41.93 ms；S5 42.0 跳 / 105.6 ms（delivery 0.181） |
+| `ospf_like`（参照） | OSPF 默认接口代价 `max(1, floor(ref/带宽))`，`ref=100 Gbps` → 所有活跃边 cost=1 → 退化成最少跳（无时延平局打破） | 不是控制面仿真：S1 10.23 跳 / 43.28 ms / max_util 1.024（同 `hop_count` 跳数、时延更高） |
+| `rip_like`（参照） | 纯跳数（RIP 度量）+ 15 跳上限**只计数**（超限 OD 的占比写入 `state_summary`） | 14/15 跳上限在 LEO 不可用：S1 10.5% / S5 84.9% / S6 49.7% 的需求超 15 跳；与 `ospf_like` 路径相同 |
+
+**关于 RIP / OSPF 的对照**：二者是**控制面协议**（hello、LSA 泛洪、定时器、收敛、环路避免），本平台不模拟控制面；只看度量时，RIP = 最少跳 + 15 跳上限、OSPF 默认 cost = 参考带宽/带宽 → 在本仓库 100–200 Gbps 的 ISL 上恒为 1 → 两者都退化为**最少跳**（详见 `results_beta/igp_like/` 与 learn 第 5 章 §5.4 ⑦）。所以正式基线仍是 `sp/srv6/load_aware/hierls/geogrid/cgr_lite`，rip_like / ospf_like 只作“经典 IGP 度量”的参照行。
 
 路径正确性：`routing.validate_path` 校验每条路径的边连续性、边活跃性与起止节点；测试覆盖 5 个协议。
 
@@ -177,7 +183,7 @@ loss_e = overflow_e / (load_e · dt)          # 路径丢包 = 1 − Π(1 − lo
 | S4 50k / 300–500 GS / 10k 流 / 600 s | **部分达成** | 50k 全量流级、10k 流、600 s 跑通；活跃 GS=30（非 300–500），见边界 |
 | S5 100k 压力 | 部分达成 | 100k × 10k 流 × 600 s 的 SP/LoadAware/HierLS 跑通；非全量 500 GS、非全协议 |
 | E1/E2 初版结果 | 部分 | S1/S4/S5/S6 对比已产出；E1 拓扑统计沿用 P1；系统敏感性扫描未做 |
-| 可复现/测试 | 完成（alpha） | 8 个 pytest；一键脚本；CSV/JSON/图 |
+| 可复现/测试 | 完成（alpha） | 9 个 pytest；一键脚本；CSV/JSON/图 |
 
 ---
 

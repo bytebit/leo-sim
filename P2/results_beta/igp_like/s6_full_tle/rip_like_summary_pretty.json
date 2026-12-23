@@ -1,0 +1,29 @@
+{
+  "protocol": "rip_like",
+  "scenario_id": "s6_full_tle_flow",
+  "n_sats": 10532,
+  "active_gs": 30,
+  "n_flows": 2000,
+  "od_pairs": 870,
+  "total_demand_gbps": 1199.9999999999998,
+  "avg_hops": 15.7097236490465,
+  "fallback_fraction": 0.0,
+  "avg_sr_header_bytes": 0.0,
+  "latency_ms_mean": 53.88610635304167,
+  "latency_ms_p95_step_mean": 105.5444323224542,
+  "loss_prob_mean": 0.00022867556046917627,
+  "delivery_ratio": 0.9997713244395309,
+  "throughput_gbps_mean": 1199.7255893274369,
+  "max_util": 1.017224819367842,
+  "avg_util": 0.0024105652340546636,
+  "peak_queue_mb": 387.82173396311146,
+  "compute_time_s": 16.213212833999933,
+  "routing_epochs": 10,
+  "state_summary": {
+    "per_source_dijkstra": true,
+    "rip_max_hops": 15,
+    "ods_over_limit": 596,
+    "demand_fraction_over_limit": 0.4965385917152861
+  },
+  "notes": "RIP-style hop count; 596 ODs (49.7% of demand) exceed the 15-hop RIP limit; max_hops=32"
+}

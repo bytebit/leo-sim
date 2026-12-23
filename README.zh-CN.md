@@ -4,7 +4,7 @@
 
 真实 TLE 拓扑与接触区间（P1）→ 流级路由（P2，*K2*）→ 分组级切片，含 CBR / TCP-SACK / QUIC / MPQUIC / DTN 抽象（P3，*K3*），并附带本地 Web 控制台。
 
-> 研究原型 —— 2026 年 12 月，α–ι 增量。P1 12 项测试 · P2 8 项测试 · P3 38 项测试（全部通过）。
+> 研究原型 —— 2026 年 12 月，α–ι 增量。P1 12 项测试 · P2 9 项测试 · P3 38 项测试（全部通过）。
 
 [English](README.md) | **简体中文**
 
@@ -43,7 +43,7 @@
 P1/        轨道与拓扑内核：TLE/SGP4、Walker、终端受限 ISL、接触区间、
            CLI + HTTP 查询 API + 静态看板                       （leo_sim，12 项测试）
 P2/        K2 流级引擎：6 种路由基线、流体队列、故障注入、
-           P2-beta（共享 GS 容量、IPF 流量、CGR-lite）          （leo_p2，8 项测试）
+           P2-beta（共享 GS 容量、IPF 流量、CGR-lite）          （leo_p2，9 项测试）
 P3/        K3 分组级切片引擎 + 传输抽象 + 实验（α 到 ι） + Web 控制台
            α（CBR）· β（TCP/QUIC/MPQUIC）· γ（中断/DTN/公平性）· δ（相位/参数）
            · ε/ζ（P1 接触间隙驱动，前缀与完整目录）
@@ -72,7 +72,7 @@ cd leo-sim
 python3 -m pip install -r P1/requirements.txt        # P2 使用同一组依赖
 
 (cd P1 && python3 -m pytest -q)                      # 12 passed
-(cd P2 && python3 -m pytest -q)                      # 8 passed
+(cd P2 && python3 -m pytest -q)                      # 9 passed
 (cd P3 && python3 -m pytest -q)                      # 38 passed
 ```
 

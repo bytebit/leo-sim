@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from leo_p2.config import load_p2_config
 from leo_p2.flow_engine import run_flow_simulation
@@ -53,6 +54,30 @@ def test_whole_satellite_failure_excludes_edges():
     assert ep.iloc[0]["failed_edges"] == 0
     assert ep.iloc[1]["failed_edges"] > 0
     assert res["summary"]["delivery_ratio"] >= 0.0
+
+
+def test_rip_and_ospf_like_reference_protocols_degenerate_to_least_hop():
+    cfg = _cfg()
+    sp = run_flow_simulation(cfg, "sp")["summary"]
+    hc = run_flow_simulation(cfg, "hop_count")["summary"]
+    ospf = run_flow_simulation(cfg, "ospf_like")["summary"]
+    rip = run_flow_simulation(cfg, "rip_like")["summary"]
+    for name, s in (("ospf_like", ospf), ("rip_like", rip)):
+        assert s["protocol"] == name and s["n_flows"] == 20
+        assert s["avg_hops"] > 0 and s["avg_hops"] <= sp["avg_hops"] + 1e-9
+        assert s["avg_hops"] == pytest.approx(hc["avg_hops"])      # same least-hop distances on S1
+        assert s["delivery_ratio"] >= 0.0
+    # OSPF default cost (100 Gbps reference) is 1 on every active link of this scenario
+    st = ospf["state_summary"]
+    assert st["active_edges"] > 0 and st["active_edges_cost_1"] == st["active_edges"]
+    # RIP's 15-hop diameter limit is only *counted* (the engine needs a path for every OD):
+    # in this small scenario (5 active GS) some ODs already exceed 15 hops
+    st_r = rip["state_summary"]
+    assert st_r["rip_max_hops"] == 15
+    assert 0 <= st_r["ods_over_limit"] <= 20
+    assert 0.0 <= st_r["demand_fraction_over_limit"] <= 1.0
+    if st_r["ods_over_limit"] == 0:
+        assert st_r["demand_fraction_over_limit"] == 0.0
 
 
 def test_hop_count_example_protocol_runs_and_is_shorter_than_sp():

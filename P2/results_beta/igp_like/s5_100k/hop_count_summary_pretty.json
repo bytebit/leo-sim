@@ -1,0 +1,27 @@
+{
+  "protocol": "hop_count",
+  "scenario_id": "s5_100k_flow",
+  "n_sats": 100000,
+  "active_gs": 20,
+  "n_flows": 10000,
+  "od_pairs": 380,
+  "total_demand_gbps": 1280.0000000000002,
+  "avg_hops": 42.03726348055451,
+  "fallback_fraction": 0.0,
+  "avg_sr_header_bytes": 0.0,
+  "latency_ms_mean": 105.56621252282011,
+  "latency_ms_p95_step_mean": 216.39860317133832,
+  "loss_prob_mean": 0.8188325051056734,
+  "delivery_ratio": 0.1811674948943266,
+  "throughput_gbps_mean": 231.8943934647379,
+  "max_util": 4.882636563013051,
+  "avg_util": 0.0006725582022250188,
+  "peak_queue_mb": 8501.213888073042,
+  "compute_time_s": 22.120289009999397,
+  "routing_epochs": 5,
+  "state_summary": {
+    "per_source_dijkstra": true,
+    "cost": "1 per hop + 1e-3*delay_ms tie-break"
+  },
+  "notes": "least-hop routing (delay tie-break); max_hops=98"
+}
