@@ -141,7 +141,7 @@ A few numbers that illustrate the mechanism-level results:
 
 - **Byte-exact capacity accounting (α).** Below the residual capacity a CBR probe sees zero loss and latency = propagation; above it, the drop-tail goodput plateau is reproduced by "residual × burst + 80 Mb buffer absorption" to better than 0.03 %.
 - **Transport under a shared bottleneck (β).** In 1.5–3 s transfers, paced TCP/QUIC goodput is 30–61 % of the bottleneck: slow-start overshoot → halve → additive increase cannot climb back within the flow; pacing × buffer depth flips the ranking between slices; MPQUIC aggregation reaches 0.068 Gbps on `s1_maxdemand` (vs 0.035 single-path).
-- **Contact gaps dominate (γ–ζ).** With a 25–35 s contact gap (P1 TLE contact table), TCP/QUIC send only what fits before the gap and recover slowly (RTO clears the scoreboard; QUIC's PTO does not shrink cwnd, but delayed-ACK RTT samples inflate srtt); DTN with enough custody storage delivers 100 % with zero loss at the price of a uniform latency shift; CBR loses 74 %. The full catalogue reverses the prefix-only view once more (see the PB paper).
+- **Contact gaps dominate (γ–ζ).** With a 25–35 s contact gap (P1 TLE contact table), TCP/QUIC send only what fits before the gap and recover slowly (RTO clears the scoreboard; QUIC's PTO does not shrink cwnd, but delayed-ACK RTT samples inflate srtt); DTN with enough custody storage delivers 100 % with zero loss at the price of a uniform latency shift; CBR loses 74 %. The full catalogue reverses the prefix-only view once more (see `P1/docs/P1_阶段报告.md` and `learn/` ch. 8).
 - **Gap ensemble with confidence intervals (η).** Across 18 OD-distinct contact-gap events (6 each at 15/25/35 s): DTN delivers 100 % (goodput = 50 Mbps bottleneck, zero loss); QUIC delivers 100 % at 42 % retransmissions / 27 timeouts on average; TCP leaves 16.7 % of events with delivery < 1 (post-gap recovery unfinished) with 34 % retransmissions. TCP/QUIC goodput CIs overlap completely (0.0029–0.0051 Gbps) — the difference is in delivery tail, retransmissions and timeouts.
 - **HyStart closes the gap (ι).** With `hystart=True` (delay-increase slow-start exit, off by default) K3-CUBIC gives 53.8 Mbps (no gap) and 38.0 Mbps (0.25 s gap) vs Linux 56.8 / 33.8 (L4/K3 = 1.05× / 0.89×) and `queue_drops` fall from 221 to 67; K3-Reno gives 43.9 / 23.8 Mbps (1.29× / 1.54×). `tc -s qdisc`: Linux drops are 0 without a gap and only at the outage hop (57/61/46 packets) with the gap, i.e. K3's no-gap losses were slow-start overshoot, not the outage.
 - **L4 replay vs K3, with CUBIC/BBR abstractions (θ–ι).** The generated 7-hop replay (57.4 Mbps bottleneck, 36 ms RTT, 0.25 s outage at 0.5 s) was executed on a root host (AlmaLinux 8, kernel 4.18, iperf3 3.5, `ss` cwnd traces). Linux TCP sent 56.8 Mbps (cubic), 56.8 (reno), 56.9 (bbr) with 0 retransmits and no gap; with the gap 33.8 / 36.7 / 39.7 Mbps. K3 with the new `cc` option gives 36.0 / 36.9 / 52.3 Mbps (no gap) and 24.6 / 12.2 / 43.2 Mbps (gap): BBR matches Linux within 1.09× / 0.92×, while Reno/CUBIC are ~65 % of Linux because K3's slow start exits only on loss (no HyStart); K3-CUBIC is 2× K3-Reno after the gap. `TransportFlowSpec.cc = reno | cubic | bbr` (CUBIC: RFC 8312 β=0.7 / W_cubic / fast convergence; BBR: STARTUP→DRAIN→PROBE_BW→PROBE_RTT, bandwidth + RTprop estimates, pacing = gain × btl_bw, paced retransmissions), plus optional `hystart=True`. QUIC on the same path was replayed with aioquic 1.10 (reno/cubic only): 49.1 (cubic) / 42.2 (reno) Mbps in the first 2 s without a gap and 13.8 / 17.1 Mbps with the 0.25 s gap, vs K3-QUIC 53.9 / 37.0 and 21.4 / 20.6 Mbps (L4/K3 = 0.91 / 1.14 / 0.65 / 0.83); aioquic recovers slowly after the full-loss window. A second QUIC stack — quiche (Rust; cubic/bbr/reno, HyStart++ on by default, shaping mirrored to the server→client direction) — completes a 24 MiB download at 47.0 (bbr) / 46.1 (reno) / 27.2 (cubic with HyStart++, 46.6 with `--disable-hystart`) Mbps without a gap and 43.1 / 42.2 / 22.6 Mbps with the gap; K3-QUIC matches quiche-BBR within 0.89–0.97×. In a direction-matched quiche POST upload (client sends along the slice path; a small patch to quiche's apps defers the 200 until the request body completes) the same 24 MiB takes 4.3–4.8 s without a gap (bbr 47.2, reno 45.1, cubic 41.9 Mbps) and 5.2–6.6 s with the gap (38.9 / 33.1 / 30.6 Mbps); K3-QUIC-BBR vs quiche-BBR = 0.88–0.89×.
@@ -167,7 +167,7 @@ LEO-Sim is a **single-machine, multi-fidelity simulator** for one family of ques
 
 | Question | Answer | Where |
 |---|---|---|
-| Real-TLE topology, contact intervals, censoring, catalogue and selector effects | **Yes** — core strength; methodological findings in the PB paper | P1, `papers/PB` |
+| Real-TLE topology, contact intervals, censoring, catalogue and selector effects | **Yes** — core strength; methodological notes in the P1 stage report and `learn/` ch. 8 | P1 |
 | Per-epoch routing **policies** at scale (10k → 50k → 100k): hops, latency, utilisation, delivery, fallback, compute time | **Yes** — six baselines + `hop_count` example + `ospf_like`/`rip_like` references; SP is the oracle bound | P2 (`learn/` ch. 5, 10) |
 | Slice-level transport (CBR / TCP-SACK / QUIC / MPQUIC / DTN), outages, phases, DTN boundaries, CUBIC/BBR/HyStart, ISTN metrics | **Yes** — K3, calibrated against real stacks (ι) | P3 (α–ι) |
 | Reproducible, lightweight, open artefact (stdlib-only K3, 100k-satellite epoch ≈ 20 s on 2 cores, deterministic) | **Yes** | all |
@@ -214,12 +214,11 @@ Most documents are written in Chinese; code, comments and this README are in Eng
 
 ---
 
-## Publications and data
+## Data and citation
 
-- **Huang, J.** *Baseline, Censoring, and Horizon Effects in TLE-Driven Optical ISL Topology Simulations: A Methodological Case Study.* Submitted to the *International Journal of Satellite Communications and Networking* (Wiley), 2026.
 - Frozen data and code archive (complete 10,532-satellite catalogue): **DOI [10.5281/zenodo.25509369](https://doi.org/10.5281/zenodo.25509369)**
 
-If you use LEO-Sim, please cite the repository and the paper above:
+If you use LEO-Sim, please cite the repository:
 
 ```bibtex
 @misc{huang2026leosim,

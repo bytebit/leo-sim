@@ -138,7 +138,7 @@ docker run --rm -it -p 8765:8765 leo-sim python3 -m leo_p3.webapp --host 0.0.0.0
 
 - **逐字节的容量记账（α）。** 残差容量以下 CBR 探测流零丢包且时延=传播时延；超过后，drop-tail 的 goodput 平台可由“残差 × 突发时长 + 80 Mb 缓冲吸收”复算，误差 < 0.03%。
 - **共享瓶颈下的传输（β）。** 在 1.5–3 s 的短传输中，pacing 后的 TCP/QUIC goodput 只有瓶颈的 30–61%：慢启动超调 → 减半 → 拥塞避免在流结束前爬不回 BDP；pacing × 缓冲深度的交互会让排序在两条切片间翻转；MPQUIC 聚合在 `s1_maxdemand` 上达到 0.068 Gbps（单路径 0.035）。
-- **接触间隙主导结局（γ–ζ）。** 25–35 s 的接触间隙（来自 P1 TLE 接触表）下，TCP/QUIC 只能发出间隙前的数据、恢复缓慢（RTO 清空 scoreboard；QUIC 的 PTO 不缩窗，但延迟 ACK 会把 srtt 抬高）；DTN 在保管存储足够时 100% 送达、零丢包，代价是时延整体平移；CBR 丢失 74%。完整目录与仅前缀目录的结论还会再次反转（见 PB 论文）。
+- **接触间隙主导结局（γ–ζ）。** 25–35 s 的接触间隙（来自 P1 TLE 接触表）下，TCP/QUIC 只能发出间隙前的数据、恢复缓慢（RTO 清空 scoreboard；QUIC 的 PTO 不缩窗，但延迟 ACK 会把 srtt 抬高）；DTN 在保管存储足够时 100% 送达、零丢包，代价是时延整体平移；CBR 丢失 74%。完整目录与仅前缀目录的结论还会再次反转（见 `P1/docs/P1_阶段报告.md` 与 learn 第 8 章）。
 - **带置信区间的间隙集成（η）。** 18 个 OD 互不重复的接触间隙事件（15/25/35 s 各 6 个）：DTN 100% 送达（goodput = 50 Mbps 瓶颈、零丢包）；QUIC 100% 送达但平均重传率 42%、超时 27 次；TCP 有 16.7% 的事件送达 < 1（间隙后恢复未完成），重传率 34%。TCP/QUIC 的 goodput CI 完全重叠（0.0029–0.0051 Gbps）——差异在送达尾部、重传与超时上。
 - **HyStart 补上差距（ι）。** `hystart=True`（延迟上升退出慢启动，默认关）之后 K3-CUBIC 为 53.8 Mbps（无中断）/ 38.0 Mbps（0.25 s 中断），Linux 是 56.8 / 33.8（L4/K3 = 1.05× / 0.89×），`queue_drops` 从 221 降到 67；K3-Reno 为 43.9 / 23.8 Mbps（1.29× / 1.54×）。`tc -s qdisc` 显示 Linux 无中断时 0 丢包、有中断只在中断跳丢 57/61/46 包——即 K3 无中断时的丢包是慢启动过冲，不是中断。
 - **L4 回放 vs K3，以及 CUBIC/BBR 抽象（θ–ι）。** 生成的 7 跳回放（瓶颈 57.4 Mbps、RTT 36 ms、0.5 s 起 0.25 s 中断）在 root 主机上实测（AlmaLinux 8、内核 4.18、iperf3 3.5、`ss` cwnd 轨迹）。Linux TCP：无中断时 cubic/reno/bbr 发送 56.8/56.8/56.9 Mbps、0 重传；有中断时 33.8/36.7/39.7 Mbps。K3 新增的 `cc` 选项给出 36.0/36.9/52.3 Mbps（无中断）、24.6/12.2/43.2 Mbps（有中断）：BBR 与 Linux 最接近（1.09× / 0.92×）；Reno/CUBIC 只有 Linux 的约 65%，因为 K3 的慢启动只能靠丢包退出（无 HyStart）；K3-CUBIC 在有中断时是 K3-Reno 的 2 倍。`TransportFlowSpec.cc = reno | cubic | bbr`（CUBIC：RFC 8312 β=0.7 / W_cubic / fast convergence；BBR：STARTUP→DRAIN→PROBE_BW→PROBE_RTT、带宽 + RTprop 估计、pacing = gain × btl_bw、重传也 pacing），另有可选 `hystart=True`。同一切片还用 aioquic 1.10 回放了 QUIC（只有 reno/cubic）：前 2 s 吞吐 49.1（cubic）/ 42.2（reno）Mbps（无中断）、13.8 / 17.1 Mbps（0.25 s 中断），K3-QUIC 为 53.9 / 37.0 与 21.4 / 20.6 Mbps（L4/K3 = 0.91 / 1.14 / 0.65 / 0.83）；aioquic 在整窗丢包后恢复较慢。第二个 QUIC 实现 quiche（Rust；cubic/bbr/reno，HyStart++ 默认开，整形方向镜像到服务器→客户端）下载 24 MiB 的无中断平均吞吐为 bbr 47.0 / reno 46.1 / cubic 27.2 Mbps（`--disable-hystart` 时 46.6），有中断 43.1 / 42.2 / 22.6 Mbps；K3-QUIC 的 BBR 与 quiche 相差 0.89–0.97×。同方向（quiche POST 上传：客户端发送，沿切片路径 hop0→hop6；给 quiche apps 打小补丁让 200 等请求体完成）下 24 MiB 上传无中断 4.3–4.8 s（bbr 47.2 / reno 45.1 / cubic 41.9 Mbps）、有中断 5.2–6.6 s（38.9 / 33.1 / 30.6 Mbps）；K3-QUIC-BBR 与 quiche-BBR 为 0.88–0.89×。
@@ -164,7 +164,7 @@ LEO-Sim 是一个**单机、多保真模拟器**，只回答一类问题：*真�
 
 | 问题 | 能否回答 | 在哪 |
 |---|---|---|
-| 真实 TLE 的拓扑、接触区间、删失、目录与选择器效应 | **能**——核心强项；方法学发现见 PB 论文 | P1、`papers/PB` |
+| 真实 TLE 的拓扑、接触区间、删失、目录与选择器效应 | **能**——核心强项；方法学说明见 P1 阶段报告与 learn 第 8 章 | P1 |
 | 大规模（10k → 50k → 100k）的**逐 epoch 路由策略**：跳数、时延、利用率、送达率、回退率、算路时间 | **能**——六个基线 + `hop_count` 示例 + `ospf_like`/`rip_like` 参照；SP 是神谕上界 | P2（`learn/` 第 5、10 章） |
 | 切片级传输（CBR / TCP-SACK / QUIC / MPQUIC / DTN）、中断、相位、DTN 边界、CUBIC/BBR/HyStart、ISTN 指标 | **能**——K3，并用真栈回放校准（ι） | P3（α–ι） |
 | 可复现、轻量、开源的制品（K3 纯标准库、100k 星一个 epoch 约 20 s（2 核）、确定性） | **能** | 全部 |
@@ -211,12 +211,11 @@ LEO-Sim 是**模拟**，不是仿真器（emulator）。已知边界（各阶段
 
 ---
 
-## 论文与数据
+## 数据与引用
 
-- **Huang, J.** *Baseline, Censoring, and Horizon Effects in TLE-Driven Optical ISL Topology Simulations: A Methodological Case Study.* 已投稿 *International Journal of Satellite Communications and Networking*（Wiley），2026。
 - 冻结的数据与代码归档（完整 10,532 颗卫星目录）：**DOI [10.5281/zenodo.25509369](https://doi.org/10.5281/zenodo.25509369)**
 
-如果使用 LEO-Sim，请引用本仓库与上面的论文：
+如果使用 LEO-Sim，请引用本仓库：
 
 ```bibtex
 @misc{huang2026leosim,
