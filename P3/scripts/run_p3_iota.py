@@ -215,6 +215,35 @@ def cmd_aggregate(a) -> int:
                 w.writeheader(); w.writerows(comp_hs)
             (IOTA_DIR / "iota_l4_vs_k3_hystart.json").write_text(json.dumps(comp_hs, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    # ---- L4 quic (aioquic) vs K3 quic ------------------------------------------------------------
+    qcomp = []
+    q_path = L4_DIR / "l4_quic_summary.csv"
+    if q_path.exists():
+        ql4 = list(csv.DictReader(open(q_path, encoding="utf-8")))
+        k3q = {(r["cc"], round(float(r["gap_s"]), 2)): r for r in rows if r["protocol"] == "quic" and not r.get("hystart")}
+        for r in ql4:
+            key = (r["cc"], round(float(r["gap_s"]), 2))
+            k = k3q.get(key)
+            if k is None:
+                continue
+            qcomp.append({
+                "cc": r["cc"], "gap_s": key[1],
+                "l4_quic_mbps_2s": float(r["mbps_2s"]), "l4_quic_mbps_4s": float(r["mbps_4s"]),
+                "l4_quic_bytes_2s_mb": float(r["bytes_2s_mb"]), "l4_quic_completion_s": r["completion_s"] or "",
+                "k3_goodput_gbps": _fmt_gp(k["goodput_gbps"]),
+                "k3_goodput_mbps": round(float(k["goodput_gbps"]) * 1000.0, 2),
+                "l4_over_k3_goodput": round(float(r["mbps_2s"]) / max(float(k["goodput_gbps"]) * 1000.0, 1e-9), 3),
+                "k3_delivery_ratio": _fmt_gp(k["delivery_ratio"]),
+                "k3_retransmission_ratio": _fmt_gp(k["retransmission_ratio"]),
+                "k3_queue_drops": k["queue_drops"], "k3_timeouts": k["timeouts"],
+                "k3_latency_ms_p95": round(float(k["latency_ms_p95"]), 1),
+            })
+        if qcomp:
+            with open(IOTA_DIR / "iota_l4_quic_vs_k3.csv", "w", newline="", encoding="utf-8") as fh:
+                w = csv.DictWriter(fh, fieldnames=list(qcomp[0].keys()))
+                w.writeheader(); w.writerows(qcomp)
+            (IOTA_DIR / "iota_l4_quic_vs_k3.json").write_text(json.dumps(qcomp, ensure_ascii=False, indent=2), encoding="utf-8")
+
     print(f"{'variant':<22}{'gp':>8}{'deliv':>7}{'retr':>7}{'p95':>8}{'t/o':>4}{'rec':>4}")
     for r in rows:
         print(f"{r['variant']:<22}{r['goodput_gbps']:8.4f}{r['delivery_ratio']:7.3f}{r['retransmission_ratio']:7.3f}"
@@ -228,6 +257,11 @@ def cmd_aggregate(a) -> int:
                 print(f"{c['cc']:<6}{c['gap_s']:5.2f}{c['l4_sent_mbps']:9.1f}{c['l4_recv_mbps']:9.1f}"
                       f"{c['k3_goodput_mbps']:8.1f}{c['l4_over_k3_goodput']:7.2f}{100*c['l4_retrans_ratio']:9.1f}"
                       f"{100*c['k3_retransmission_ratio']:9.1f}{c['k3_queue_drops']:9d}")
+    if qcomp:
+        print(f"\nL4 quic (aioquic) vs K3 quic\n{'cc':<6}{'gap':>5}{'L4 Mb/s@2s':>11}{'K3 gp Mb/s':>11}{'L4/K3':>7}{'K3 retr%':>9}{'K3 drops':>9}")
+        for c in qcomp:
+            print(f"{c['cc']:<6}{c['gap_s']:5.2f}{c['l4_quic_mbps_2s']:11.1f}{c['k3_goodput_mbps']:11.1f}"
+                  f"{c['l4_over_k3_goodput']:7.2f}{100 * c['k3_retransmission_ratio']:9.1f}{c['k3_queue_drops']:9d}")
     print(f"[aggregate] wrote {IOTA_DIR / 'iota_k3.csv'} ({len(rows)} rows)"
           + (f", {IOTA_DIR / 'iota_l4_vs_k3.csv'} ({len(comp)} rows)" if comp else ""))
     return 0

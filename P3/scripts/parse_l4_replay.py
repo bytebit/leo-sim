@@ -131,6 +131,51 @@ def _parse_qdisc(raw: Path):
     return rows
 
 
+QUIC_PAYLOAD_BYTES = 24 * 1024 * 1024     # quic_bulk.py default --payload-mb 24 (MiB)
+
+
+def _parse_quic(raw: Path):
+    """aioquic bulk-transfer replay: server-side (time, cumulative bytes received) samples."""
+    rows = []
+    qdir = raw / "raw_quic"
+    if not qdir.exists():
+        return rows
+    for f in sorted(qdir.glob("server_*.json")):
+        m = re.match(r"server_(?P<cc>[a-z]+)_gap(?P<gap>[\d.]+)\.json", f.name)
+        if not m:
+            continue
+        samples = json.loads(f.read_text()).get("samples", [])
+        if not samples:
+            continue
+
+        def at(t):
+            best = 0
+            for tt, bb in samples:
+                if tt <= t:
+                    best = bb
+            return best
+
+        last_t, last_b = samples[-1]
+        completion = None
+        for tt, bb in samples:               # the final bytes may fall between samples: 99.5 % counts
+            if bb >= 0.995 * QUIC_PAYLOAD_BYTES:
+                completion = tt
+                break
+        rows.append({
+            "cc": m.group("cc"), "gap_s": float(m.group("gap")),
+            "payload_mb": round(QUIC_PAYLOAD_BYTES / 1e6, 3),
+            "bytes_1s_mb": round(at(1.0) / 1e6, 3),
+            "bytes_2s_mb": round(at(2.0) / 1e6, 3),
+            "mbps_2s": round(at(2.0) * 8 / 2.0 / 1e6, 2),
+            "bytes_4s_mb": round(at(4.0) / 1e6, 3),
+            "mbps_4s": round(at(4.0) * 8 / 4.0 / 1e6, 2),
+            "final_mb": round(last_b / 1e6, 3), "final_t_s": round(last_t, 3),
+            "completion_s": round(completion, 3) if completion is not None else None,
+            "mean_mbps_to_completion": round(QUIC_PAYLOAD_BYTES * 8 / completion / 1e6, 2) if completion else None,
+        })
+    return rows
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="parse_l4_replay.py")
     ap.add_argument("--dir", default=str(DEFAULT_DIR))
@@ -140,6 +185,7 @@ def main(argv=None) -> int:
     reps = _parse_reps(raw)
     summary = _summarise(reps)
     traj = _parse_traj(raw)
+    quic = _parse_quic(d)
     qdisc = _parse_qdisc(raw)
     if qdisc:
         tot = {}
@@ -159,15 +205,23 @@ def main(argv=None) -> int:
     write_csv(d / "l4_summary.csv", summary)
     write_csv(d / "l4_cwnd_trajectory.csv", traj)
     write_csv(d / "l4_qdisc_drops.csv", qdisc)
+    write_csv(d / "l4_quic_summary.csv", quic)
     (d / "l4_summary.json").write_text(json.dumps({"bottleneck_mbps": BOTTLENECK_KBIT / 1000.0,
                                                     "reps": reps, "summary": summary}, indent=2), encoding="utf-8")
-    print(f"reps={len(reps)} summary={len(summary)} traj_samples={len(traj)} qdisc_rows={len(qdisc)} -> {d}")
+    print(f"reps={len(reps)} summary={len(summary)} traj_samples={len(traj)} qdisc_rows={len(qdisc)} "
+          f"quic_rows={len(quic)} -> {d}")
     hdr = f"{'cc':<6}{'gap':>5}{'sent Mbps':>10}{'recv Mbps':>10}{'retr':>8}{'int1':>8}{'int2':>8}{'drops':>7}"
     print(hdr)
     for r in summary:
         print(f"{r['cc']:<6}{r['gap_s']:5.2f}{r['sent_mbps_mean']:10.2f}{r['recv_mbps_mean']:10.2f}"
               f"{r['retransmits_mean']:8.1f}{r['int1_mbps_mean']:8.1f}{r['int2_mbps_mean']:8.1f}"
               f"{r.get('qdisc_total_drops', -1):7d}")
+    if quic:
+        print(f"{'quic cc':<8}{'gap':>5}{'MB@2s':>8}{'Mbps@2s':>9}{'Mbps@4s':>9}{'compl s':>9}{'mean Mbps':>10}")
+        for r in quic:
+            print(f"{r['cc']:<8}{r['gap_s']:5.2f}{r['bytes_2s_mb']:8.2f}{r['mbps_2s']:9.1f}{r['mbps_4s']:9.1f}"
+                  f"{(r['completion_s'] if r['completion_s'] is not None else float('nan')):9.2f}"
+                  f"{(r['mean_mbps_to_completion'] if r['mean_mbps_to_completion'] is not None else float('nan')):10.1f}")
     return 0
 
 

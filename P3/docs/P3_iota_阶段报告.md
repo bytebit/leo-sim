@@ -60,6 +60,19 @@ theta 阶段生成了 `tc netem` + `ip netns` 的 L4 回放脚本，但沙箱没
 
 也就是说：Linux 在无中断时**所有跳都没有丢包**；有中断时丢包只发生在被置成 `loss 100%` 的 hop6。对照 K3 同配置的 `queue_drops`：无中断 191（reno）/ 221（cubic）/ 302（bbr），有中断 239 / 261 / 685——K3 的丢包大多不是中断造成的，而是慢启动过冲造成的（见 §3 第 1 条）。
 
+### 2.5 QUIC 真栈回放（aioquic 1.10）
+
+`quic_bulk.py` + `quic_replay.sh`：主机上用 Python 3.11 + aioquic 1.10（`pip install --target /home/bytebit/leo_l4/pydeps`）跑最小的 QUIC 客户端/服务端——ALPN `leo-bulk/1`，握手后客户端在一条双向流上一次性写入 24 MiB（aioquic 默认 `max_datagram_size` 1200 B，与 K3 的 1200 B 分组同量级，流控窗口设到 1 GiB），服务端记录 `(t, 累计收到字节)`；`cc ∈ {reno, cubic}`（aioquic 1.10 只有这两个拥塞控制）；有中断时客户端在首字节发出后 0.5 s 调 `outage.sh`（与 TCP 同）。无 BBR（aioquic 未实现）。
+
+| cc | gap | 2 s 内收到 (MB) | Mbps@2 s | Mbps@4 s | 25.2 MB 完成 | 完成时平均 Mbps |
+|---|---:|---:|---:|---:|---:|---:|
+| cubic | 0 | 12.28 | 49.1 | 50.1 | 3.89 s | 51.8 |
+| cubic | 0.25 | 3.46 | 13.8 | 19.9 | 5 s 内未完成（收到 14.4 MB） | — |
+| reno | 0 | 10.54 | 42.2 | 47.8 | 4.17 s | 48.3 |
+| reno | 0.25 | 4.27 | 17.1 | 23.4 | 5 s 内未完成（收到 16.5 MB） | — |
+
+无中断时 aioquic-QUIC 49.1 Mbps（cubic）低于同机 Linux TCP 的 56.8；0.25 s 中断后 QUIC 只有 13.8–17.1 Mbps（2 s 窗口），比 Linux TCP（29–40 Mbps）差——aioquic 在整段丢包后的丢包检测/PTO 与拥塞窗口恢复较慢，这是该实现的特性（换成 quiche 可能不同，见 §6）。
+
 ## 3. L4 实测 vs K3 抽象
 
 K3 一侧（`results_iota/iota_l4_vs_k3.csv`）：同一 slice（`s1_maxdemand`，cap_scale 1e-3）、同一中断位置（主路径最后一条 GS 边，0.5 s 起 0.25 s）、2 s 流、4 s 窗口、`pacing=True`、`packet_bytes=1200`。比较口径：L4 的 `sent_mbps`（iperf3 写入 socket 的字节 / 2 s）↔ K3 的 `goodput_gbps`（窗口内送达的唯一字节 × 8 / 2 s）；L4 重传比例 = 重传段数 / (段数 + 重传)。
@@ -121,6 +134,17 @@ K3 一侧（`results_iota/iota_l4_vs_k3.csv`）：同一 slice（`s1_maxdemand`�
 - `test_hystart_exits_slow_start_on_delay_increase`：滑动窗最小 RTT 超过 base + max(1.5 ms, base/32) 且 cwnd ≥ 16 MSS 时退出慢启动（ssthresh = cwnd，CUBIC 同时设 W_max / K = 0 / epoch），cwnd < 16 MSS 时不触发；
 - `test_bbr_beats_reno_after_outage_without_cwnd_collapse`：1 Gbps / 10 ms / 50 包缓冲 / 0.2 s 中断的 0.4 s 流上，BBR 的 goodput > Reno、重传 < Reno、p95 < Reno、最终 cwnd > Reno（实测：0.0178 vs 0.0151 Gbps、194 vs 320、236 vs 518 ms、339 vs 25 包）。
 
+**QUIC 侧对照（aioquic 1.10，`results_iota/iota_l4_quic_vs_k3.csv`）**：L4 的口径是“前 2 s 服务器收到的字节 / 2 s”（客户端不限时地推 24 MiB），K3 的口径是“4 s 窗口内送达 / 2 s”，两者都近似“前 2 s 的吞吐”：
+
+| cc | gap | L4 QUIC Mbps@2 s | K3 quic goodput (Gbps) | L4/K3 | K3 重传% | K3 drops |
+|---|---:|---:|---:|---:|---:|---:|
+| cubic | 0 | 49.1 | 53.9 | 0.91 | 1.9 | 215 |
+| cubic | 0.25 | 13.8 | 21.4 | 0.65 | 15.0 | 545 |
+| reno | 0 | 42.2 | 37.0 | 1.14 | 2.4 | 189 |
+| reno | 0.25 | 17.1 | 20.6 | 0.83 | 5.3 | 238 |
+
+无中断时 K3-QUIC 与 aioquic 同量级（0.91×–1.14×）；有中断时 aioquic 的恢复比 K3 的 QUIC 慢（K3 的 quic 走 PTO + 时间阈值丢包检测，K3 的 quic 重传率 5–15% 对应 aioquic 的整窗丢包等待）。K3-QUIC 的 BBR 抽象在 L4 没有对应项（aioquic 无 BBR）。
+
 ### 4.6 HyStart（`hystart=True`，可选，默认关）与复跑结果
 
 **实现**（`_hystart_rtt_sample`）：在慢启动期间（`cwnd < ssthresh` 且 `cwnd ≥ 16 MSS`）维护
@@ -153,16 +177,18 @@ python3 scripts/run_p3_iota.py aggregate             # → results_iota/{iota_k3
 #   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/experiment_matrix.sh
 #   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/cwnd_trajectory.sh
 #   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/qdisc_stats.sh   （每跳丢包）
+#   bash results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/quic_replay.sh   （QUIC / aioquic）
 ```
 
 | 路径 | 内容 |
 |---|---|
 | `results_l4_replay/s1_maxdemand_gap0.25/host_run_2026-12-23/` | `host_info.json`、`experiment_matrix.sh`、`cwnd_trajectory.sh`、`qdisc_stats.sh`、`raw/`（18 个 iperf3 JSON + 6 条 ss 轨迹 + `qdisc/` 6 个 tc -s 文件）、`l4_reps.csv`、`l4_summary.csv`、`l4_cwnd_trajectory.csv`、`l4_qdisc_drops.csv`、`l4_summary.json` |
-| `results_iota/` | `iota_k3.csv/json`（20 行）、`iota_l4_vs_k3.csv/json`（6 行，hystart=False）、`iota_l4_vs_k3_hystart.csv/json`（4 行，hystart=True）、`k3/<variant>.{summary,row}.json` |
+| `results_iota/` | `iota_k3.csv/json`（20 行）、`iota_l4_vs_k3.csv/json`（6 行，TCP，hystart=False）、`iota_l4_vs_k3_hystart.csv/json`（4 行，TCP，hystart=True）、`iota_l4_quic_vs_k3.csv/json`（4 行，QUIC/aioquic）、`k3/<variant>.{summary,row}.json` |
 | 代码 | `leo_p3/transport_engine.py`（cc 抽象、`_cubic_*` / `_bbr_*` 辅助函数、paced retransmissions、SEND_READY 去重）、`scripts/parse_l4_replay.py`、`scripts/run_p3_iota.py`、`tests/test_transport_engine.py`（+4） |
 
 ## 6. 下一步
 
 - 已完成的两项：HyStart（§4.6）与 `tc -s` 每跳丢包（§2.4）；
-- 剩余的：QUIC（quiche）回放与 K3 QUIC 的对照（当前 L4 只覆盖 Linux TCP）；把 HyStart 的 ACK-train 检测也加上，并把“每跳丢包时序”与 K3 逐跳对比；
+- 已完成：TCP（iperf3）与 QUIC（aioquic，reno/cubic）回放、`tc -s` 丢包、HyStart；
+- 剩余的：用 quiche（Rust）再做一版 QUIC 回放以交叉验证 aioquic 的“中断后恢复慢”（quiche 还带 BBR）；把 HyStart 的 ACK-train 检测也加上；把“每跳丢包时序”与 K3 逐跳对比；
 - 如果要把 `hystart=True` 变成默认：需要重跑 gamma/delta/epsilon/zeta/eta 的 TCP 相关结果（当前默认 `hystart=False`，保证已发表数字不变）。
